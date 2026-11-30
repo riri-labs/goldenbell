@@ -1061,8 +1061,14 @@ const SET4 = [
   {type:'mc', text:'일도 구직 활동도 하지 않고 "그냥 쉬었다"고 답한 청년을 통계에서 부르는 말은?', options:['니트족','프리터족','쉬었음 청년','캥거루족'], answer:2, time:30, note:"통계청 조사에서 '쉬었음'에 답한 청년으로, 최근 수십만 명이 넘어 사회 문제로 떠올랐어요. 막막할 땐 혼자 쉬지 말고 센터를 찾아 주세요!"},
   {type:'short', text:"[골든벨] 사람이 목표만 주면 AI가 스스로 계획을 세우고 여러 작업을 알아서 해내는 것을 'AI ○○○○'라고 해요.", answer:'에이전트', accept:'AI에이전트, agent, 에이젼트, 에이전트AI', time:30, note:'2026년 가장 뜨거운 AI 키워드 중 하나예요. 회사 업무 방식도 빠르게 바뀌고 있어요.'},
 ];
-const SHOWN_SETS = [3, 4];
-const SETS = { 1:{ name:'1세트', qs:SAMPLE }, 2:{ name:'2세트', qs:SET2 }, 3:{ name:'1탄', qs:SET3 }, 4:{ name:'2탄', qs:SET4 } };
+// 연습퀴즈 — 실전 전에 진행 방식(객관식·O/X·주관식)을 익히는 3문제. 탈락 없이 진행하고, 끝나면 같은 방 그대로 대기실로 돌아가요
+const PRACTICE = [
+  {type:'mc', text:'무지개는 모두 몇 가지 색일까요?', options:['5가지','6가지','7가지','8가지'], answer:2, time:30, note:'빨주노초파남보, 일곱 빛깔 무지개예요.'},
+  {type:'mc', text:'지구는 태양 주위를 돈다.', options:['O','X'], answer:0, time:15, note:'지구는 1년에 한 바퀴씩 태양 주위를 돌아요.'},
+  {type:'short', text:'캐나다의 수도는 어디일까요?', answer:'오타와', accept:'오타와시, Ottawa, 오따와', time:30, note:'토론토나 밴쿠버가 아니라 오타와예요!'},
+];
+const SHOWN_SETS = [0, 3, 4];
+const SETS = { 0:{ name:'연습퀴즈', qs:PRACTICE }, 1:{ name:'1세트', qs:SAMPLE }, 2:{ name:'2세트', qs:SET2 }, 3:{ name:'1탄', qs:SET3 }, 4:{ name:'2탄', qs:SET4 } };
 
 /* ---------------- utils ---------------- */
 const $ = (s, r=document) => r.querySelector(s);
@@ -1204,7 +1210,7 @@ function dbUrlHost(){ return normDbUrl(FIXED_DB_URL || H.cfg.dbUrl); }
 
 async function startHost(){
   try { H.cfg = Object.assign(hostDefaults(), JSON.parse(localStorage.getItem(HKEY) || '{}')); } catch(e){ H.cfg = hostDefaults(); }
-  // 화면에는 1탄·2탄 버튼만 있어요 (1·2세트는 코드에만 남겨 둠)
+  // 화면에는 연습·1탄·2탄 버튼만 있어요 (1·2세트는 코드에만 남겨 둠)
   if (!SETS[H.cfg.setNo] || !SHOWN_SETS.includes(H.cfg.setNo)) { H.cfg.setNo = 3; H.cfg.questionsEdited = false; }
   if (!H.cfg.questionsEdited) H.cfg.questions = clone(SETS[H.cfg.setNo].qs);
   if (!H.cfg.title || H.cfg.title === '도전! 골든벨') H.cfg.title = '도전! 동명 골든벨';
@@ -1270,7 +1276,7 @@ function buildHostDom(){
     <button class="btn" id="bTuPrev">${ico('prev')}이전</button>
     <button class="btn" id="bTuMin">${ico('plus')}+1분</button>
     <button class="btn" id="bTuExit">${ico('close')}코너 마치기</button>
-    <div class="setsel" id="setSel"><span>문제</span><button data-set="3">1탄</button><button data-set="4">2탄</button></div>
+    <div class="setsel" id="setSel"><span>문제</span><button data-set="0">연습</button><button data-set="3">1탄</button><button data-set="4">2탄</button></div>
     <button class="btn" id="bDemo">${ico('phone')}학생 화면 테스트</button>
     <span class="hint">스페이스바 · → · 리모컨으로도 진행</span>
     <button class="btn primary" id="bMain">▶</button>
@@ -1321,6 +1327,7 @@ function playersList(){
 function curQ(){ const st=H.data.state||{}; return H.cfg.questions[st.q]; }
 function isElim(){ return (H.data.meta?.mode || H.cfg.mode) === 'elim'; }
 // 문항 번호: 패자부활 문제는 번호·전체 문항 수에서 빼고 셈 (예: 20문제 + 부활 1)
+const isPractice = () => H.cfg.setNo === 0;
 const mainCount = Q => Q.filter(q => !q.revival).length;
 const mainNo = (Q, i) => Q[i]?.revival ? 0 : Q.slice(0, i + 1).filter(q => !q.revival).length;
 function qNoLabel(st){ const n = st?.question?.num; return n === 0 ? '부활' : String(n ?? (st.q + 1)); }
@@ -1604,7 +1611,7 @@ function tileClick(pid){
 function renderCtrl(st){
   const ph = st.phase, elim = isElim();
   const last = st.q >= st.total - 1;
-  const labels = { lobby:'게임 시작', question:'답안 마감', locked:'보드 공개', revealed:'정답 발표', judged: last ? '최종 결과' : '다음 문제', end:'새 게임' };
+  const labels = { lobby:'게임 시작', question:'답안 마감', locked:'보드 공개', revealed:'정답 발표', judged: last ? (isPractice() ? '연습 끝' : '최종 결과') : '다음 문제', end: isPractice() ? '1탄 준비' : '새 게임' };
   $('#bMain').innerHTML = esc(ph === 'tuai' ? TU.mainLabel(st) : (labels[ph] || '진행')) + ico('next');
   const tu = ph === 'tuai';
   $('#bTuai').classList.toggle('hidden', ph !== 'lobby');
@@ -1635,7 +1642,7 @@ function mainAction(){
     case 'locked': return Store.update(roomPath('state'), { phase:'revealed' });
     case 'revealed': return announce();
     case 'judged': return applyAndNext();
-    case 'end': return newGame();
+    case 'end': return isPractice() ? finishPractice() : newGame();
     case 'tuai': return TU.next();
   }
 }
@@ -1644,7 +1651,7 @@ function goQuestion(i, opening){
   const q = H.cfg.questions[i];
   H.lastTick = -1;
   return Store.update(roomPath(), {
-    state: { phase:'question', q:i, total:H.cfg.questions.length, mainTotal:mainCount(H.cfg.questions), duration:Number(q.time)||20, startedAt:Store.now() + FX.introMs(opening),
+    state: { phase:'question', practice:isPractice(), q:i, total:H.cfg.questions.length, mainTotal:mainCount(H.cfg.questions), duration:Number(q.time)||20, startedAt:Store.now() + FX.introMs(opening),
              question:{ num:mainNo(H.cfg.questions, i), text:q.text, type:q.type, options: q.type==='mc' ? q.options : null, revival: !!(q.revival && isElim()) } },
     meta: { ...(H.data.meta||{}), title:H.cfg.title, mode:H.data.meta?.mode || H.cfg.mode },
   });
@@ -1667,7 +1674,7 @@ async function applyAndNext(){
   try { await applyAndNextInner(); } finally { H.advancing = false; }
 }
 async function applyAndNextInner(){
-  const st = H.data.state; const elim = isElim(); const rv = isRevQ(st);
+  const st = H.data.state; const elim = isElim() && !isPractice(); const rv = isRevQ(st); // 연습퀴즈는 탈락 없음
   const res = H.data.results?.[st.q] || {};
   const act = activePlayers().filter(p => p.id in res);
   const upd = {};
@@ -1710,6 +1717,19 @@ function reviveAll(){
   Store.update(roomPath(), upd).then(() => { toast(`♻️ 패자부활! ${out.length}명이 돌아왔어요`); Snd.start(); });
 }
 
+// 연습퀴즈를 마치면: 참여자는 그대로, 생존·점수만 초기화하고 1탄을 골라 대기실로 (QR 다시 안 찍어도 됨)
+async function finishPractice(){
+  if (!confirm('연습퀴즈를 마치고 대기실로 돌아갈까요?\n참여자는 그대로 두고 점수를 초기화한 뒤 1탄을 준비해요.\n(학생들은 QR을 다시 찍지 않아도 돼요)')) return;
+  const upd = {};
+  playersList().forEach(p => { upd[`players/${p.id}/alive`] = true; upd[`players/${p.id}/score`] = 0; upd[`players/${p.id}/outAt`] = null; upd[`players/${p.id}/lastQ`] = null; upd[`players/${p.id}/lastCorrect`] = null; });
+  upd.answers = null; upd.results = null;
+  await Store.update(roomPath(), upd);
+  H.cfg.setNo = 3; H.cfg.questions.length = 0; H.cfg.questions.push(...clone(SETS[3].qs)); H.cfg.questionsEdited = false; saveCfg();
+  await Store.set(roomPath('state'), { phase:'lobby', q:-1, total:H.cfg.questions.length });
+  H.lastPhaseKey = '';
+  toast('🔔 연습 끝! 1탄이 준비됐어요. 게임 시작을 누르세요!', 3500);
+}
+
 async function newGame(keepPlayers){
   if (!confirm('새 게임을 시작할까요? 새 방 번호(QR)가 만들어집니다.')) return;
   const old = H.cfg.room;
@@ -1727,21 +1747,22 @@ function renderEnd(st){
   const k = JSON.stringify(winners.map(w=>[w.id,w.score]));
   if (ov && ov.dataset.k === k) return;
   ov?.remove();
-  const golden = elim && winners.length > 0;
+  const prac = isPractice();
+  const golden = elim && winners.length > 0 && !prac;
   ov = el(`<div class="endov" id="endov">
     <div class="fx-endrays"></div>
     <img class="gbend" src="${GB_LOGO}" alt="도전! 동명 골든벨">
-    <h2>${golden ? (winners.length===1 ? '골든벨!' : '골든벨!') : elim ? '게임 종료' : '최종 순위'}</h2>
-    <p>${golden ? `최후의 생존자 ${winners.length}명` : elim ? '모두 수고했어요!' : '가장 많이 맞힌 친구들'}</p>
+    <h2>${prac ? '연습 끝!' : golden ? (winners.length===1 ? '골든벨!' : '골든벨!') : elim ? '게임 종료' : '최종 순위'}</h2>
+    <p>${prac ? '이제 진짜 골든벨에 도전해요!' : golden ? `최후의 생존자 ${winners.length}명` : elim ? '모두 수고했어요!' : '가장 많이 맞힌 친구들'}</p>
     <div class="winners">${winners.slice(0,12).map((w,i)=>`<div style="animation-delay:${0.9 + i*0.12}s" class="winner fx-pop ${(!elim&&i===0)||golden?'top':''}">${!elim?`<div class="rank">${i+1}위</div>`:''}<div class="e">${esc(w.char)}</div><div class="n">${esc(w.name)}</div><div class="s">${w.score||0}문제 정답</div></div>`).join('')}${winners.length>12?`<div class="winner"><div class="n">외 ${winners.length-12}명</div></div>`:''}</div>
     <img class="hlogo end" src="${LOGO_W}" alt="동명대학교">
-    <div class="btns"><button class="btn" id="eBack">닫고 화면 보기</button><button class="btn" id="eTuai">${ico('bot')}TUAI 코너로</button><button class="btn primary" style="margin-left:0" id="eNew">새 게임${ico('next')}</button></div>
+    <div class="btns"><button class="btn" id="eBack">닫고 화면 보기</button>${prac ? '' : `<button class="btn" id="eTuai">${ico('bot')}TUAI 코너로</button>`}<button class="btn primary" style="margin-left:0" id="eNew">${prac ? '1탄 준비' : '새 게임'}${ico('next')}</button></div>
   </div>`);
   ov.dataset.k = k;
   document.body.appendChild(ov);
   $('#eBack').onclick = () => ov.style.display='none';
-  $('#eNew').onclick = newGame;
-  $('#eTuai').onclick = () => TU.start();
+  $('#eNew').onclick = prac ? finishPractice : newGame;
+  if ($('#eTuai')) $('#eTuai').onclick = () => TU.start();
   for (let i=0;i<120;i++){
     const c = document.createElement('i'); c.className='confetti';
     c.style.left = Math.random()*100+'vw'; c.style.background = ['#ffe14a','#33f0ff','#ff4fd8','#5dff8a','#ff9a1a','#ffffff'][i%6];
@@ -1952,13 +1973,14 @@ function renderPlayer(){
   if (P.meta === null) { return setView('nomatch', () => `<div class="pcenter"><div class="bige">🔍</div><h2>방을 찾을 수 없어요</h2><p>방 번호 ${esc(P.room)}이(가) 없거나 게임이 끝났어요.<br>스크린의 QR을 다시 찍어 주세요.</p></div>`); }
   if (!P.me) return P.kicked ? setView('kicked', () => `${pTop()}<div class="pcenter"><div class="bige">👋</div><h2>진행자가 내보냈어요</h2><p>다시 참여하려면 새로고침하세요.</p></div>`) : renderJoin();
   const st = P.state || { phase:'lobby', q:-1 };
-  const elim = P.meta.mode === 'elim';
+  const elim = P.meta.mode === 'elim' && !st.practice; // 연습퀴즈는 탈락 없음
   const ph = st.phase;
   const revQ = elim && !!st.question?.revival && ['question','locked','revealed','judged'].includes(ph);
   const out = elim && P.me.alive === false && !revQ;
   const c = P.me.color;
   if (ph === 'end') {
     const win = elim && !out;
+    if (st.practice) return setView('end|practice', () => `<div class="player" style="min-height:100dvh">${pTop()}<div class="pcenter"><div class="bige">${esc(P.me.char)}</div><h2>연습 끝!</h2><p>이제 진짜 골든벨에 도전해요.<br>진행자가 시작할 때까지 기다려 주세요!</p><span class="chip">연습에서 맞힌 문제 ${P.me.score||0}개</span></div></div>`, true);
     return setView('end|'+win, () => `<div class="player ${win?'gold-bg':''}" style="min-height:100dvh">${pTop()}<div class="pcenter">${win ? `${RES_BELL}<h2>골든벨 성공!</h2><p>끝까지 살아남았어요. 대단해요!</p>` : `<div class="bige">${esc(P.me.char)}</div><h2>게임 종료!</h2><p>모두 수고했어요 👏</p>`}<span class="chip">맞힌 문제 ${P.me.score||0}개</span></div></div>`, true);
   }
   if (ph === 'tuai') return TU.playerView(st);
