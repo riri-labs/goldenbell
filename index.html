@@ -950,17 +950,29 @@ body:has(#endov:not([style*="none"])) #app{opacity:0;pointer-events:none}
 .rf-head h2{font-family:var(--fun);font-weight:400;font-size:clamp(48px,7.5vh,84px);line-height:1.15;color:var(--yl);text-shadow:0 0 24px var(--yl),5px 5px 0 #b8550a;margin-top:8px}
 .rf-head p{font-family:var(--fun);font-size:clamp(20px,2.8vh,28px);color:var(--tx2);margin-top:4px}
 .rf-head p b{font-family:var(--pix);color:#fff;font-size:.8em;font-weight:400}
-.rf-slot{width:min(860px,90vw);min-height:clamp(170px,30vh,320px);display:flex;align-items:center;justify-content:center;gap:24px;background:var(--panel);border:4px solid var(--cy);border-radius:16px;box-shadow:var(--glow-cy);padding:16px 28px}
-.rf-slot .e{font-size:clamp(70px,13vh,150px);line-height:1}
-.rf-slot .n{font-family:var(--fun);font-size:clamp(48px,10vh,110px);color:#fff;white-space:nowrap}
-.rf-slot.idle .n{font-size:clamp(30px,4.5vh,46px);color:var(--tx2)}
+.rf-stage{display:flex;align-items:center;justify-content:center;gap:clamp(20px,3vw,48px);width:min(1300px,94vw)}
+.rf-drum{flex:none;width:clamp(300px,46vh,500px);height:clamp(320px,50vh,540px)}
+.rf-drum canvas{width:100%;height:100%;display:block}
+.rf-slot{flex:1;max-width:640px;min-height:clamp(170px,26vh,300px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--panel);border:4px solid var(--cy);border-radius:16px;box-shadow:var(--glow-cy);padding:18px 28px}
+.rf-slot .n{font-family:var(--fun);font-size:clamp(44px,8vh,96px);line-height:1.1;color:#fff;white-space:nowrap}
+.rf-slot.idle .n{font-size:clamp(28px,4.5vh,44px);color:var(--tx2)}
 .rf-slot.roll{border-color:var(--mg);box-shadow:var(--glow-mg)}
-.rf-slot.roll .n,.rf-slot.roll .e{filter:blur(.4px)}
+.rf-slot.roll .rf-ball{animation:rfShake .25s linear infinite}
 .rf-slot.win{border-color:var(--yl);box-shadow:0 0 34px var(--yl),inset 0 0 24px rgba(255,225,74,.3);animation:rfPop .6s cubic-bezier(.2,1.6,.4,1)}
 .rf-slot.win .n{color:var(--yl);text-shadow:0 0 18px var(--yl)}
+.rf-slot.win .rf-ball{animation:rfDrop .7s cubic-bezier(.2,1.6,.4,1)}
+.rf-ball{--bc:#ffe14a;flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;line-height:1;
+  background:radial-gradient(circle at 32% 28%,#fff 0,#fff 8%,var(--bc) 40%,color-mix(in srgb,var(--bc) 55%,#000) 100%);box-shadow:0 0 14px rgba(255,255,255,.25)}
+.rf-ball.big{width:clamp(110px,17vh,180px);height:clamp(110px,17vh,180px);font-size:clamp(64px,10vh,108px)}
+.rf-ball.sm{width:clamp(40px,6vh,56px);height:clamp(40px,6vh,56px);font-size:clamp(24px,3.6vh,34px)}
+.rf-ball.q{--bc:#3a3f7a;color:var(--mut);font-family:var(--pix)}
+.rf-ball.big.q{font-size:clamp(40px,6vh,64px)}
+.rf-ball.sm.q{font-size:16px;opacity:.4}
+@keyframes rfShake{25%{transform:translate(-3px,2px) rotate(-6deg)}75%{transform:translate(3px,-2px) rotate(6deg)}}
+@keyframes rfDrop{0%{transform:translateY(-120px) scale(.4);opacity:0}100%{transform:none;opacity:1}}
 @keyframes rfPop{0%{transform:scale(.8)}100%{transform:none}}
 .rf-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;width:min(1200px,94vw)}
-.rf-card{position:relative;display:flex;align-items:center;gap:10px;min-height:clamp(58px,8vh,76px);padding:8px 14px 8px 46px;background:rgba(8,11,40,.7);border:2px dashed rgba(140,147,201,.5);border-radius:10px}
+.rf-card{position:relative;display:flex;align-items:center;gap:10px;min-height:clamp(54px,7.5vh,72px);padding:8px 14px 8px 46px;background:rgba(8,11,40,.7);border:2px dashed rgba(140,147,201,.5);border-radius:10px}
 .rf-card .no{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-family:var(--pix);font-size:14px;color:var(--mut)}
 .rf-card .e{font-size:clamp(30px,4.4vh,42px);line-height:1}
 .rf-card .n{font-family:var(--fun);font-size:clamp(20px,2.9vh,28px);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -973,7 +985,7 @@ body:has(#endov:not([style*="none"])) #app{opacity:0;pointer-events:none}
 .rf-ctrl input[type=number]{width:76px}
 .rf-ctrl .sp{flex:1}
 .rf-ctrl .btn.primary{margin-left:0}
-@media (max-width:1100px){.rf-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1100px){.rf-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.rf-drum{width:300px;height:320px}}
 .pcenter .rfbig{font-size:96px;line-height:1;animation:rfPop .7s cubic-bezier(.2,1.6,.4,1)}
 .pcenter .rfprize{font-family:var(--fun);font-size:30px;color:var(--yl);text-shadow:0 0 14px var(--yl)}
 </style>
@@ -1769,7 +1781,7 @@ function reviveAll(){
    참여자(입장한 학생 전원, 탈락 여부 상관없음) 중에서 경품 당첨자를 한 명씩 뽑아요.
    한 번 뽑힌 학생은 다시 뽑히지 않아요. 당첨자는 rooms/{방}/raffle/winners 에 저장되고, 학생 휴대폰에 '당첨!'이 떠요. */
 const RF = {
-  isOpen:false, rolling:false,
+  isOpen:false, rolling:false, balls:[], mixing:0, raf:0, lastWin:null,
   d(){ return H.data.raffle || {}; },
   prize(){ return this.d().prize || '커피쿠폰'; },
   count(){ return Math.max(1, Number(this.d().count) || 10); },
@@ -1782,13 +1794,16 @@ const RF = {
   },
   close(){
     if (this.rolling) return;
-    this.isOpen = false; $('#rafov')?.remove();
+    this.isOpen = false; cancelAnimationFrame(this.raf); this.raf = 0; this.balls = []; $('#rafov')?.remove();
     Store.update(roomPath('raffle'), { open:false });
   },
   build(){
     const ov = el(`<div class="rafov" id="rafov">
       <div class="rf-head"><div class="rf-tag">LUCKY DRAW</div><h2><span id="rfPrize"></span> 추첨</h2><p id="rfInfo"></p></div>
-      <div class="rf-slot idle" id="rfSlot"><div class="e">🎁</div><div class="n">누가 뽑힐까요?</div></div>
+      <div class="rf-stage">
+        <div class="rf-drum"><canvas id="rfCan"></canvas></div>
+        <div class="rf-slot idle" id="rfSlot"></div>
+      </div>
       <div class="rf-grid" id="rfGrid"></div>
       <div class="rf-ctrl">
         <label>상품 <input id="rfPrizeIn" maxlength="12"></label>
@@ -1800,14 +1815,18 @@ const RF = {
         <button class="btn primary" id="rfDraw">한 명 뽑기${ico('next')}</button>
       </div></div>`);
     document.body.appendChild(ov);
+    this.idleSlot();
     $('#rfDraw').onclick = () => this.draw();
     $('#rfAll').onclick = () => this.drawAll();
     $('#rfClose').onclick = () => this.close();
     $('#rfReset').onclick = () => this.reset();
     $('#rfPrizeIn').onchange = e => Store.update(roomPath('raffle'), { prize:e.target.value.trim() || '커피쿠폰' });
     $('#rfCount').onchange = e => Store.update(roomPath('raffle'), { count:Math.max(1, Math.min(200, Number(e.target.value) || 10)) });
+    this.balls = []; this.syncBalls(); this.loop();
     return ov;
   },
+  idleSlot(txt){ const s = $('#rfSlot'); if (!s) return; s.className = 'rf-slot idle'; s.innerHTML = `<div class="rf-ball big q">?</div><div class="n">${txt || '누가 뽑힐까요?'}</div>`; },
+  ballHtml(p, cls=''){ return `<div class="rf-ball ${cls}" style="--bc:${esc(p.color || '#ffe14a')}">${esc(p.char || '🎁')}</div>`; },
   render(){
     if (!this.isOpen) return;
     if (!$('#rafov')) this.build();
@@ -1820,48 +1839,138 @@ const RF = {
     if ($('#rfGrid').dataset.k !== k) {
       $('#rfGrid').dataset.k = k;
       $('#rfGrid').innerHTML = Array.from({ length:Math.max(N, W.length) }, (_, i) => { const w = W[i];
-        return w ? `<div class="rf-card on"><span class="no">${i + 1}</span><span class="e">${esc(w.char || '🎁')}</span><span class="n">${esc(w.name || '')}</span></div>`
-                 : `<div class="rf-card empty"><span class="no">${i + 1}</span><span class="e">❔</span></div>`; }).join('');
+        return w ? `<div class="rf-card on"><span class="no">${i + 1}</span>${this.ballHtml(w, 'sm')}<span class="n">${esc(w.name || '')}</span></div>`
+                 : `<div class="rf-card empty"><span class="no">${i + 1}</span><div class="rf-ball sm q">?</div></div>`; }).join('');
     }
+    this.syncBalls();
     const done = W.length >= N || !pool.length;
     $('#rfDraw').disabled = $('#rfAll').disabled = this.rolling || done;
     $('#rfReset').disabled = $('#rfClose').disabled = this.rolling;
-    if (!this.rolling && done && W.length) { const s = $('#rfSlot'); if (!s.classList.contains('win')) { s.className = 'rf-slot idle'; s.innerHTML = `<div class="e">🎉</div><div class="n">${W.length >= N ? '추첨 끝! 축하해요' : '더 뽑을 학생이 없어요'}</div>`; } }
+    if (!this.rolling && done && W.length && !$('#rfSlot').classList.contains('win')) this.idleSlot(W.length >= N ? '추첨 끝! 축하해요' : '더 뽑을 학생이 없어요');
   },
+
+  /* ---- 로또 추첨기: 투명한 통 안에서 학생 공(캐릭터·색)이 굴러다녀요 ---- */
+  geo(){ const c = $('#rfCan'); if (!c) return null; const w = c.clientWidth, h = c.clientHeight; return { c, w, h, cx:w / 2, cy:h * .56, R:Math.min(w, h * .88) * .44 }; },
+  syncBalls(){
+    const g = this.geo(); if (!g) return;
+    const pool = this.pool(), ids = new Set(pool.map(p => p.id));
+    this.balls = this.balls.filter(b => b.out || ids.has(b.id));
+    const have = new Set(this.balls.map(b => b.id));
+    const n = Math.max(pool.length, 1);
+    this.r = Math.max(9, Math.min(30, g.R * Math.sqrt(.42 / n)));
+    pool.forEach(p => { if (!have.has(p.id)) { const a = Math.random() * Math.PI * 2, d = Math.random() * (g.R - this.r) * .8;
+      this.balls.push({ id:p.id, p, x:g.cx + Math.cos(a) * d, y:g.cy + Math.sin(a) * d, vx:(Math.random() - .5) * 2, vy:(Math.random() - .5) * 2 }); } else this.balls.find(b => b.id === p.id).p = p; });
+  },
+  loop(){
+    const step = () => {
+      if (!this.isOpen) return;
+      const g = this.geo();
+      if (g) {
+        const c = g.c, dpr = devicePixelRatio || 1;
+        if (c.width !== Math.round(g.w * dpr)) { c.width = Math.round(g.w * dpr); c.height = Math.round(g.h * dpr); this.syncBalls(); }
+        this.physics(g); this.paint(g, c.getContext('2d'), dpr);
+      }
+      this.raf = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(step);
+  },
+  physics(g){
+    const r = this.r, B = this.balls.filter(b => !b.out), mix = this.mixing;
+    for (const b of B) {
+      b.vy += .32;                                              // 중력
+      if (b.y > g.cy + g.R * .35 && Math.random() < (mix ? .5 : .02)) { // 아래쪽 바람(섞기)
+        b.vy -= mix ? 4 + Math.random() * 9 : 1.5 + Math.random() * 2; b.vx += (Math.random() - .5) * (mix ? 8 : 2);
+      }
+      if (mix) { b.vx += (Math.random() - .5) * .8; }
+      b.vx *= .995; b.vy *= .995;
+      const sp = Math.hypot(b.vx, b.vy), mx = mix ? 22 : 10; if (sp > mx) { b.vx *= mx / sp; b.vy *= mx / sp; }
+      b.x += b.vx; b.y += b.vy;
+      const dx = b.x - g.cx, dy = b.y - g.cy, d = Math.hypot(dx, dy) || 1, lim = g.R - r;
+      if (d > lim) { const nx = dx / d, ny = dy / d; b.x = g.cx + nx * lim; b.y = g.cy + ny * lim; const vn = b.vx * nx + b.vy * ny; if (vn > 0) { b.vx -= 1.75 * vn * nx; b.vy -= 1.75 * vn * ny; } }
+    }
+    for (let it = 0; it < 2; it++) for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+      const a = B[i], b = B[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, m = 2 * r;
+      if (d2 >= m * m || d2 === 0) continue;
+      const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, o = (m - d) / 2;
+      a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
+      const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rv < 0) { const k = rv * .9; a.vx += k * nx; a.vy += k * ny; b.vx -= k * nx; b.vy -= k * ny; }
+    }
+    const t = performance.now();
+    for (const b of this.balls) if (b.out) {                     // 뽑힌 공: 통 위 출구로 쏙 올라가요
+      const q = Math.min(1, (t - b.out.t0) / b.out.dur), e = q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
+      const ty = g.cy - g.R - r * 2.6;
+      b.x = b.out.x + (g.cx - b.out.x) * e; b.y = b.out.y + (ty - b.out.y) * e; b.scale = 1 + e * .6;
+    }
+  },
+  paint(g, ctx, dpr){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, g.w, g.h);
+    const r = this.r, mix = this.mixing;
+    // 출구 관
+    ctx.fillStyle = 'rgba(51,240,255,.08)'; ctx.strokeStyle = '#33f0ff'; ctx.lineWidth = 3;
+    const tw = r * 2.7; ctx.beginPath(); ctx.rect(g.cx - tw / 2, g.cy - g.R - r * 4.2, tw, r * 4.2 + 6); ctx.fill(); ctx.stroke();
+    // 통
+    const grd = ctx.createRadialGradient(g.cx - g.R * .3, g.cy - g.R * .4, g.R * .1, g.cx, g.cy, g.R);
+    grd.addColorStop(0, 'rgba(120,140,255,.18)'); grd.addColorStop(1, 'rgba(20,26,77,.55)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.shadowColor = mix ? '#ff4fd8' : '#33f0ff'; ctx.shadowBlur = mix ? 26 : 16; ctx.strokeStyle = mix ? '#ff4fd8' : '#33f0ff'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R + 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    // 공
+    const fs = r * 1.15;
+    for (const b of this.balls) {
+      const rr = r * (b.scale || 1);
+      ctx.save();
+      if (b.out) { ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 30; }
+      const bg = ctx.createRadialGradient(b.x - rr * .35, b.y - rr * .4, rr * .1, b.x, b.y, rr);
+      bg.addColorStop(0, '#ffffff'); bg.addColorStop(.35, b.p.color || '#ffe14a'); bg.addColorStop(1, 'rgba(0,0,0,.35)');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.font = `${fs * (b.scale || 1)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(b.p.char || '🎁', b.x, b.y + rr * .06);
+    }
+    // 유리 반사광
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R * .86, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+  },
+
   async draw(fast){
     if (this.rolling) return;
     const pool = this.pool();
     if (this.winners().length >= this.count()) return toast(`${this.count()}명을 모두 뽑았어요`);
     if (!pool.length) return toast('더 뽑을 학생이 없어요');
     this.rolling = true; this.render(); Snd.c();
+    const slot = $('#rfSlot'); slot.className = 'rf-slot idle roll'; slot.innerHTML = `<div class="rf-ball big q">?</div><div class="n">두근두근…</div>`;
+    // 1) 바람으로 공을 마구 섞어요 (달그락 소리)
+    this.mixing = 1;
+    const mixMs = fast ? 1300 : 3400, t0 = performance.now();
+    while (performance.now() - t0 < mixMs) { Snd.tone(900 + Math.random() * 900, .03, 'square', .05); await new Promise(r => setTimeout(r, 55 + Math.random() * 60)); }
+    // 2) 공 하나가 출구로 쏙 올라와요
     const pick = pool[this.rnd(pool.length)];
-    const slot = $('#rfSlot');
-    const show = p => { slot.innerHTML = `<div class="e">${esc(p.char || '🎁')}</div><div class="n">${esc(p.name || '')}</div>`; };
-    slot.className = 'rf-slot roll';
-    // 슬롯머신처럼 빠르게 돌다가 점점 느려지며 멈춰요
-    const steps = fast ? 10 : 26;
-    for (let i = 0; i < steps; i++) {
-      show(pool.length > 1 ? pool[this.rnd(pool.length)] : pick); Snd.tick();
-      await new Promise(r => setTimeout(r, 45 + Math.pow(i / steps, 3) * (fast ? 160 : 380)));
-    }
-    show(pick); slot.className = 'rf-slot'; void slot.offsetWidth; slot.className = 'rf-slot win';
+    const ball = this.balls.find(b => b.id === pick.id);
+    if (ball) { ball.out = { t0:performance.now(), dur:fast ? 600 : 1100, x:ball.x, y:ball.y }; }
+    Snd.tone(520, .12, 'triangle', .15); Snd.tone(780, .12, 'triangle', .15, .1);
+    await new Promise(r => setTimeout(r, fast ? 400 : 700));
+    this.mixing = 0;
+    await new Promise(r => setTimeout(r, fast ? 300 : 500));
+    // 3) 당첨 발표
+    slot.className = 'rf-slot'; void slot.offsetWidth; slot.className = 'rf-slot win';
+    slot.innerHTML = `${this.ballHtml(pick, 'big')}<div class="n">${esc(pick.name || '')}</div>`;
     Snd.ding(); setTimeout(() => Snd.start(), 150);
     const r = slot.getBoundingClientRect(); FX.confetti?.(r.left + r.width / 2, r.top + r.height / 2, fast ? 24 : 50);
     try { await Store.update(roomPath(`raffle/winners/${pick.id}`), { n:this.winners().length + 1, name:pick.name, char:pick.char, t:Store.now() }); }
-    finally { this.rolling = false; this.render(); }
+    finally { this.balls = this.balls.filter(b => b !== ball); this.rolling = false; this.render(); }
   },
   async drawAll(){
     if (this.rolling) return;
     const left = Math.min(this.count() - this.winners().length, this.pool().length);
     if (left <= 0) return;
     if (!confirm(`남은 ${left}명을 한 번에 뽑을까요?`)) return;
-    for (let i = 0; i < left && this.isOpen; i++) { await this.draw(true); await new Promise(r => setTimeout(r, 700)); }
+    for (let i = 0; i < left && this.isOpen; i++) { await this.draw(true); await new Promise(r => setTimeout(r, 900)); }
   },
   async reset(){
     if (this.rolling || !this.winners().length) return;
     if (!confirm('당첨 결과를 지우고 처음부터 다시 뽑을까요?\n(학생 휴대폰의 당첨 표시도 사라져요)')) return;
     await Store.update(roomPath('raffle'), { winners:null });
-    const s = $('#rfSlot'); s.className = 'rf-slot idle'; s.innerHTML = '<div class="e">🎁</div><div class="n">누가 뽑힐까요?</div>';
+    this.idleSlot();
   },
 };
 
