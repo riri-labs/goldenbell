@@ -1811,6 +1811,7 @@ function reviveAll(){
    한 번 뽑힌 학생은 다시 뽑히지 않아요. 당첨자는 rooms/{방}/raffle/winners 에 저장되고, 학생 휴대폰에 '당첨!'이 떠요. */
 const RF = {
   isOpen:false, rolling:false, balls:[], mixing:0, raf:0, lastWin:null,
+  style:'ufo',   // 추첨기 모양: 'ufo'(UFO) · 'gacha'(우주 뽑기 기계) · 'hole'(블랙홀 소용돌이)
   d(){ return H.data.raffle || {}; },
   prize(){ return this.d().prize || '커피쿠폰'; },
   count(){ return Math.max(1, Number(this.d().count) || 10); },
@@ -1830,7 +1831,7 @@ const RF = {
     const ov = el(`<div class="rafov" id="rafov">
       <div class="rf-head"><div class="rf-tag">LUCKY DRAW</div><h2><span id="rfPrize"></span> 추첨</h2><p id="rfInfo"></p></div>
       <div class="rf-stage">
-        <div class="rf-drum"><canvas id="rfCan"></canvas><div class="rf-dlab">UFO LUCKY DRAW</div></div>
+        <div class="rf-drum"><canvas id="rfCan"></canvas><div class="rf-dlab" id="rfDlab"></div></div>
         <div class="rf-slot idle" id="rfSlot"></div>
       </div>
       <div class="rf-grid" id="rfGrid"></div>
@@ -1844,7 +1845,7 @@ const RF = {
         <button class="btn primary" id="rfDraw">한 명 뽑기${ico('next')}</button>
       </div></div>`);
     document.body.appendChild(ov);
-    this.idleSlot();
+    this.idleSlot(); $('#rfDlab').textContent = { ufo:'UFO LUCKY DRAW', gacha:'SPACE GACHA', hole:'BLACK HOLE DRAW' }[this.style] || '';
     $('#rfDraw').onclick = () => this.draw();
     $('#rfAll').onclick = () => this.drawAll();
     $('#rfClose').onclick = () => this.close();
@@ -1881,6 +1882,8 @@ const RF = {
   /* ---- 로또 추첨기: 투명한 통 안에서 학생 공(캐릭터·색)이 굴러다녀요 ---- */
   /* UFO 추첨기: 위는 유리 돔(공이 도는 곳), 가운데는 접시 몸체(불빛), 아래로 견인 광선이 나와 당첨 공을 내려보내요 */
   geo(){ const c = $('#rfCan'); if (!c) return null; const w = c.clientWidth, h = c.clientHeight;
+    if (this.style === 'gacha') { const R = Math.min(w / 2.7, (h - 16) / 3.3), cy = R + 26, floor = cy + R * .62; return { c, w, h, cx:w / 2, cy, R, floor, hull:h - R * .62, bottom:h - 8 }; }
+    if (this.style === 'hole') { const R = Math.min(w * .47, h * .5); return { c, w, h, cx:w / 2, cy:h * .45, R, floor:1e9, hull:h * .45, bottom:h - 8 }; }
     const R = Math.min(w / 3.2, (h - 16) / 3.45), cy = R * .3 + R + 6, floor = cy + R * .62;
     return { c, w, h, cx:w / 2, cy, R, floor, hull:floor + R * .42, bottom:h - 6 }; },
   // 통 안의 공은 장식이에요: 학생 수와 상관없이 크고 적게(최대 16개), 그림 없이 단색으로 보여 줘요 (빽빽하면 보기 불편해서)
@@ -1911,6 +1914,7 @@ const RF = {
     cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(step);
   },
   physics(g){
+    if (this.style === 'hole') return this.physHole(g);
     const r = this.r, B = this.balls.filter(b => !b.out), mix = this.mixing;
     for (const b of B) {
       b.vy += .32;                                              // 중력
@@ -1938,10 +1942,13 @@ const RF = {
     for (const b of this.balls) if (b.out) {                     // 뽑힌 공: 돔 바닥으로 빨려 들어갔다가 광선을 타고 아래로 내려와요
       const q = Math.min(1, (t - b.out.t0) / b.out.dur);
       if (q < .4) { const e = q / .4; b.x = b.out.x + (g.cx - b.out.x) * e; b.y = b.out.y + (g.floor - r - b.out.y) * e; b.scale = 1 - e * .7; b.beam = false; }
+      else if (this.style === 'gacha') { const e = (q - .4) / .6, ee = 1 - Math.pow(1 - e, 2); const bx = g.cx + g.R * .55; b.x = bx; b.y = g.hull + (g.bottom - r * 1.5 - g.hull) * ee + Math.sin(e * Math.PI * 3) * (1 - e) * -14; b.scale = .5 + ee * 1.1; b.beam = true; }
       else { const e = (q - .4) / .6, ee = 1 - Math.pow(1 - e, 3); b.x = g.cx; b.y = g.hull + (g.bottom - r * 1.7 - g.hull) * ee; b.scale = .3 + ee * 1.3; b.beam = true; }
     }
   },
   paint(g, ctx, dpr){
+    if (this.style === 'gacha') return this.paintGacha(g, ctx, dpr);
+    if (this.style === 'hole') return this.paintHole(g, ctx, dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, g.w, g.h);
     const r = this.r, mix = this.mixing, t = performance.now(), R = g.R, cx = g.cx;
     const neon = mix ? '#ff4fd8' : '#33f0ff';
@@ -1999,6 +2006,90 @@ const RF = {
     // 광선을 타고 내려오는 공
     if (out && out.beam) this.paintBall(ctx, out, r, true);
   },
+  /* ---- 우주 뽑기 기계(가챠): 유리 구슬통 + 네온 오락기 몸체 + 다이얼 + 배출구 ---- */
+  paintGacha(g, ctx, dpr){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, g.w, g.h);
+    const r = this.r, mix = this.mixing, t = performance.now(), R = g.R, cx = g.cx, neon = mix ? '#ff4fd8' : '#33f0ff';
+    const out = this.balls.find(b => b.out);
+    // 몸체
+    const bx = cx - R * 1.12, bw = R * 2.24, by = g.floor - 4, bh = g.h - 10 - by;
+    ctx.save(); ctx.shadowColor = '#ff4fd8'; ctx.shadowBlur = 18;
+    const cg = ctx.createLinearGradient(0, by, 0, by + bh); cg.addColorStop(0, '#3a1f8f'); cg.addColorStop(1, '#170d45');
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = '#ff4fd8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.stroke();
+    // INSERT COIN 전광판
+    const blink = Math.floor(t / (mix ? 150 : 500)) % 2;
+    ctx.fillStyle = '#05061a'; ctx.fillRect(bx + 16, by + 14, bw - 32, R * .3);
+    ctx.strokeStyle = '#33f0ff'; ctx.lineWidth = 2; ctx.strokeRect(bx + 16, by + 14, bw - 32, R * .3);
+    ctx.fillStyle = blink ? '#ffe14a' : '#8a6d10'; ctx.font = `${Math.round(R * .12)}px 'Press Start 2P', monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(mix ? 'SHAKE!!' : 'INSERT COIN', cx, by + 14 + R * .15);
+    // 다이얼(손잡이) — 섞을 때 돌아가요
+    this.dial = (this.dial || 0) + (mix ? .25 * mix : .01);
+    const dx = cx - R * .45, dy = by + R * .78, dr = R * .26;
+    ctx.save(); ctx.translate(dx, dy); ctx.rotate(this.dial);
+    ctx.fillStyle = '#ffe14a'; ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(0, 0, dr, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b8550a'; ctx.fillRect(-dr * .85, -dr * .18, dr * 1.7, dr * .36); ctx.restore();
+    // 배출구
+    const ox = cx + R * .55, oy = g.hull, ow = R * .62, oh = R * .5;
+    ctx.fillStyle = '#05061a'; ctx.beginPath(); ctx.roundRect(ox - ow / 2, oy - oh / 2, ow, oh, 10); ctx.fill();
+    ctx.strokeStyle = '#33f0ff'; ctx.lineWidth = 3; ctx.stroke();
+    // 픽셀 불빛 줄
+    const N = 9, on = Math.floor(t / (mix ? 70 : 240)), cols = ['#ffe14a', '#ff4fd8', '#33f0ff'];
+    for (let i = 0; i < N; i++) { const lx = bx + 20 + i * (bw - 40) / (N - 1), ly = by + bh - 14, lit = (i + on) % 3 === 0, sz = Math.max(6, R * .06);
+      ctx.save(); ctx.fillStyle = lit ? cols[(i + on) % 3] : 'rgba(255,255,255,.15)'; if (lit) { ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12; } ctx.fillRect(lx - sz / 2, ly - sz / 2, sz, sz); ctx.restore(); }
+    // 유리 구슬통
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, g.w, g.floor); ctx.clip();
+    const grd = ctx.createRadialGradient(cx - R * .3, g.cy - R * .4, R * .1, cx, g.cy, R);
+    grd.addColorStop(0, 'rgba(160,240,255,.2)'); grd.addColorStop(1, 'rgba(20,60,120,.4)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(cx, g.cy, R, 0, Math.PI * 2); ctx.fill();
+    for (const b of this.balls) if (!b.beam) this.paintBall(ctx, b, r);
+    ctx.save(); ctx.shadowColor = neon; ctx.shadowBlur = mix ? 24 : 14; ctx.strokeStyle = neon; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, g.cy, R + 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(cx, g.cy, R * .84, Math.PI * 1.12, Math.PI * 1.42); ctx.stroke();
+    ctx.restore();
+    // 뚜껑
+    ctx.fillStyle = '#ff4fd8'; ctx.beginPath(); ctx.roundRect(cx - R * .32, g.cy - R - 18, R * .64, 22, 8); ctx.fill();
+    if (out && out.beam) this.paintBall(ctx, out, r, true);
+  },
+  /* ---- 블랙홀 소용돌이: 공들이 원반을 따라 빙글빙글 돌다가, 하나가 중심으로 빨려 들어간 뒤 튀어나와요 ---- */
+  physHole(g){
+    const mix = this.mixing, t = performance.now(), R = g.R;
+    for (const b of this.balls) {
+      if (b.or == null) { b.or = R * (.42 + Math.random() * .5); b.ang = Math.random() * Math.PI * 2; b.sp = .6 + Math.random() * .5; }
+      if (b.out) {
+        const q = Math.min(1, (t - b.out.t0) / b.out.dur);
+        if (q < .55) { const e = q / .55; b.ang += .12 + e * .3; const o = b.out.or * (1 - e); b.x = g.cx + Math.cos(b.ang) * o; b.y = g.cy + Math.sin(b.ang) * o * .42; b.scale = 1 - e * .8; b.beam = false; }
+        else { const e = (q - .55) / .45, ee = 1 - Math.pow(1 - e, 3); b.x = g.cx; b.y = g.cy + (g.bottom - this.r * 1.7 - g.cy) * ee; b.scale = .2 + ee * 1.4; b.beam = true; }
+        continue;
+      }
+      b.ang += (.012 + mix * .05) * b.sp * (R / b.or);
+      const o = b.or * (1 + Math.sin(t / 900 + b.sp * 9) * .04 * (1 + mix * 3));
+      b.x = g.cx + Math.cos(b.ang) * o; b.y = g.cy + Math.sin(b.ang) * o * .42; b.scale = .8 + .35 * Math.sin(b.ang);   // 앞쪽(아래)은 크게, 뒤쪽은 작게
+    }
+  },
+  paintHole(g, ctx, dpr){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, g.w, g.h);
+    const r = this.r, mix = this.mixing, t = performance.now(), R = g.R, cx = g.cx, cy = g.cy;
+    const out = this.balls.find(b => b.out);
+    const spin = t / (mix ? 260 : 1400);
+    const back = this.balls.filter(b => !b.beam && Math.sin(b.ang) < 0), front = this.balls.filter(b => !b.beam && Math.sin(b.ang) >= 0);
+    // 원반 (뒤쪽)
+    const ring = (from, to) => { for (let k = 0; k < 7; k++) { const rr = R * (.35 + k * .1); ctx.strokeStyle = `hsla(${300 - k * 25},100%,${60 + k * 3}%,${.55 - k * .05})`; ctx.lineWidth = R * .05; ctx.lineDashOffset = -spin * 40 * (k + 1); ctx.setLineDash([R * .25, R * .12]); ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * .42, 0, from, to); ctx.stroke(); } ctx.setLineDash([]); };
+    ctx.save(); ctx.shadowColor = '#ff4fd8'; ctx.shadowBlur = mix ? 26 : 14; ring(Math.PI, Math.PI * 2); ctx.restore();
+    for (const b of back) this.paintBall(ctx, b, r);
+    // 블랙홀 중심
+    const hg = ctx.createRadialGradient(cx, cy, R * .05, cx, cy, R * .34);
+    hg.addColorStop(0, '#000'); hg.addColorStop(.7, '#000'); hg.addColorStop(.86, mix ? '#ff4fd8' : '#ffe14a'); hg.addColorStop(1, 'rgba(255,79,216,0)');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cx, cy, R * .34, 0, Math.PI * 2); ctx.fill();
+    // 원반 (앞쪽)
+    ctx.save(); ctx.shadowColor = '#ff4fd8'; ctx.shadowBlur = mix ? 26 : 14; ring(0, Math.PI); ctx.restore();
+    for (const b of front) this.paintBall(ctx, b, r);
+    // 튀어나오는 공 + 섬광
+    if (out && out.beam) {
+      const lg = ctx.createLinearGradient(0, cy, 0, out.y); lg.addColorStop(0, 'rgba(255,225,74,.0)'); lg.addColorStop(1, 'rgba(255,225,74,.5)');
+      ctx.fillStyle = lg; ctx.fillRect(cx - r * .6, cy, r * 1.2, out.y - cy);
+      this.paintBall(ctx, out, r, true);
+    }
+  },
   paintBall(ctx, b, r, glow){
     const rr = r * (b.scale || 1);
     ctx.save();
@@ -2051,7 +2142,7 @@ const RF = {
     // 2) 공(캡슐) 하나가 출구로 쏙 올라와요
     const pick = pool[this.rnd(pool.length)];
     const live = this.ballsLive || [], ball = live[this.rnd(Math.max(live.length, 1))];
-    if (ball) { this.ballsLive = live.filter(b => b !== ball); ball.color = pick.color || ball.color; ball.out = { t0:performance.now(), dur:fast ? 600 : 1000, x:ball.x, y:ball.y }; }
+    if (ball) { this.ballsLive = live.filter(b => b !== ball); ball.color = pick.color || ball.color; ball.out = { t0:performance.now(), dur:fast ? 600 : (this.style === 'hole' ? 1500 : 1000), x:ball.x, y:ball.y, or:ball.or }; }
     Snd.tone(520, .12, 'triangle', .15); Snd.tone(780, .12, 'triangle', .15, .1);
     await this.sleep(fast ? 400 : 700); this.mixing = 0; await this.sleep(fast ? 200 : 300);
     // 3) 캡슐이 덜컹덜컹 → 펑! 열리고 이름이 한 글자씩
