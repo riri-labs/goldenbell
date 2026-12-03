@@ -939,6 +939,43 @@ body:has(#endov:not([style*="none"])) #app{opacity:0;pointer-events:none}
 .trest small{font-size:17px}
 .tsteps li{font-size:clamp(26px,2.4vw,40px)}
 .tex{font-size:clamp(20px,1.6vw,28px)}
+/* =====================================================================
+   현장 추첨 (2026-12-03) — 커피쿠폰 등 경품 추첨. 진행자 화면 위에 덮이는 우주 오락실 화면
+   ===================================================================== */
+.rafov{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2vh,22px);padding:clamp(18px,3vh,36px) 40px 22px;
+  background:radial-gradient(80% 60% at 50% 30%,rgba(255,79,216,.22),transparent 70%),radial-gradient(120% 90% at 50% 40%,#140f4a,var(--sp1) 70%,var(--sp0));overflow:auto}
+.rafov::before{content:"";position:fixed;inset:10px;border:3px solid var(--mg);border-radius:18px;box-shadow:var(--glow-mg);pointer-events:none}
+.rf-head{text-align:center}
+.rf-tag{font-family:var(--pix);font-size:clamp(14px,2vh,20px);color:var(--cy);text-shadow:0 0 10px var(--cy);letter-spacing:3px;animation:spBlink 1s steps(1) infinite}
+.rf-head h2{font-family:var(--fun);font-weight:400;font-size:clamp(48px,7.5vh,84px);line-height:1.15;color:var(--yl);text-shadow:0 0 24px var(--yl),5px 5px 0 #b8550a;margin-top:8px}
+.rf-head p{font-family:var(--fun);font-size:clamp(20px,2.8vh,28px);color:var(--tx2);margin-top:4px}
+.rf-head p b{font-family:var(--pix);color:#fff;font-size:.8em;font-weight:400}
+.rf-slot{width:min(860px,90vw);min-height:clamp(170px,30vh,320px);display:flex;align-items:center;justify-content:center;gap:24px;background:var(--panel);border:4px solid var(--cy);border-radius:16px;box-shadow:var(--glow-cy);padding:16px 28px}
+.rf-slot .e{font-size:clamp(70px,13vh,150px);line-height:1}
+.rf-slot .n{font-family:var(--fun);font-size:clamp(48px,10vh,110px);color:#fff;white-space:nowrap}
+.rf-slot.idle .n{font-size:clamp(30px,4.5vh,46px);color:var(--tx2)}
+.rf-slot.roll{border-color:var(--mg);box-shadow:var(--glow-mg)}
+.rf-slot.roll .n,.rf-slot.roll .e{filter:blur(.4px)}
+.rf-slot.win{border-color:var(--yl);box-shadow:0 0 34px var(--yl),inset 0 0 24px rgba(255,225,74,.3);animation:rfPop .6s cubic-bezier(.2,1.6,.4,1)}
+.rf-slot.win .n{color:var(--yl);text-shadow:0 0 18px var(--yl)}
+@keyframes rfPop{0%{transform:scale(.8)}100%{transform:none}}
+.rf-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;width:min(1200px,94vw)}
+.rf-card{position:relative;display:flex;align-items:center;gap:10px;min-height:clamp(58px,8vh,76px);padding:8px 14px 8px 46px;background:rgba(8,11,40,.7);border:2px dashed rgba(140,147,201,.5);border-radius:10px}
+.rf-card .no{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-family:var(--pix);font-size:14px;color:var(--mut)}
+.rf-card .e{font-size:clamp(30px,4.4vh,42px);line-height:1}
+.rf-card .n{font-family:var(--fun);font-size:clamp(20px,2.9vh,28px);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rf-card.empty .n{color:var(--mut)}
+.rf-card.on{border:2px solid var(--yl);box-shadow:0 0 12px rgba(255,225,74,.55),inset 0 0 12px rgba(255,225,74,.15);animation:rfPop .5s cubic-bezier(.2,1.6,.4,1)}
+.rf-card.on .no{color:var(--yl);text-shadow:0 0 8px var(--yl)}
+.rf-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:min(1200px,94vw);margin-top:auto}
+.rf-ctrl label{display:flex;align-items:center;gap:8px;font-family:var(--fun);font-size:18px;color:var(--tx2)}
+.rf-ctrl input{background:var(--sp2);border:2px solid var(--cy);border-radius:8px;color:#fff;font:inherit;font-size:18px;padding:6px 10px;width:130px}
+.rf-ctrl input[type=number]{width:76px}
+.rf-ctrl .sp{flex:1}
+.rf-ctrl .btn.primary{margin-left:0}
+@media (max-width:1100px){.rf-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pcenter .rfbig{font-size:96px;line-height:1;animation:rfPop .7s cubic-bezier(.2,1.6,.4,1)}
+.pcenter .rfprize{font-family:var(--fun);font-size:30px;color:var(--yl);text-shadow:0 0 14px var(--yl)}
 </style>
 </head>
 <body>
@@ -972,6 +1009,7 @@ const IC = {
   plus:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/>',
   skip:'<path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/>',
   flag:'<path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/>',
+  gift:'<rect x="3" y="9" width="18" height="12"/><path d="M2 9h20M12 9v12M12 9C10 4 6 4 6 7s6 2 6 2zM12 9c2-5 6-5 6-2s-6 2-6 2z"/>',
   bot:'<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><path d="M9 14h.01M15 14h.01"/>',
   phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
   prev:'<path d="m15 18-6-6 6-6"/>',
@@ -1227,6 +1265,13 @@ async function startHost(){
   FX.ambient();
   window.addEventListener('resize', () => { layoutBoards(); balanceText($('.qtext')); });
   document.addEventListener('keydown', e => {
+    if (RF.isOpen) { // 추첨 화면: 스페이스·엔터·→ = 한 명 뽑기, Esc = 닫기
+      if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+      if ([' ','Enter','ArrowRight','PageDown'].includes(e.key)) { e.preventDefault(); RF.draw(); }
+      if (e.key === 'Escape') RF.close();
+      if (e.key === 'f' || e.key === 'F') toggleFs();
+      return;
+    }
     if (H.modalOpen || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
     if ([' ','Enter','ArrowRight','PageDown'].includes(e.key)) { e.preventDefault(); mainAction(); }
     if (['ArrowLeft','PageUp'].includes(e.key) && H.data.state?.phase === 'tuai') { e.preventDefault(); TU.prev(); }
@@ -1244,7 +1289,7 @@ let unsubRoom = null;
 function subscribeRoom(){
   if (unsubRoom) unsubRoom();
   H.tiles.clear(); $('#boards').innerHTML='';
-  unsubRoom = Store.on(roomPath(), v => { H.data = v || {}; renderHost(); });
+  unsubRoom = Store.on(roomPath(), v => { H.data = v || {}; renderHost(); if (RF.isOpen) RF.render(); });
 }
 
 function buildHostDom(){
@@ -1272,6 +1317,7 @@ function buildHostDom(){
     <button class="btn" id="bPlus">${ico('plus')}+10초</button>
     <button class="btn" id="bSkip">${ico('skip')}문제 건너뛰기</button>
     <button class="btn" id="bEnd">${ico('flag')}결과 보기</button>
+    <button class="btn" id="bRaffle" title="참여자 중에서 경품 당첨자를 뽑아요">${ico('gift')}추첨</button>
     <button class="btn tuaibtn" id="bTuai" title="TUAI 시연 · 스피드 퀴즈">${ico('bot')}TUAI 코너</button>
     <button class="btn" id="bTuPrev">${ico('prev')}이전</button>
     <button class="btn" id="bTuMin">${ico('plus')}+1분</button>
@@ -1287,6 +1333,7 @@ function buildHostDom(){
   $('#tSet').onclick = openSettings;
   $('#tFs').onclick = toggleFs;
   $('#bMain').onclick = mainAction;
+  $('#bRaffle').onclick = () => RF.open();
   $('#bPlus').onclick = () => { const st=H.data.state; if (st?.phase==='question') Store.update(roomPath('state'), { duration:(st.duration||20)+10 }); };
   $('#bSkip').onclick = skipQuestion;
   $('#bEnd').onclick = () => { if (confirm('게임을 끝내고 최종 결과를 보여줄까요?')) Store.update(roomPath('state'), { phase:'end' }); };
@@ -1615,6 +1662,7 @@ function renderCtrl(st){
   $('#bMain').innerHTML = esc(ph === 'tuai' ? TU.mainLabel(st) : (labels[ph] || '진행')) + ico('next');
   const tu = ph === 'tuai';
   $('#bTuai').classList.toggle('hidden', ph !== 'lobby');
+  $('#bRaffle').classList.toggle('hidden', !(ph === 'lobby' || ph === 'end'));
   $('#bTuPrev').classList.toggle('hidden', !(tu && ((st.kind === 'slide' && st.step > 0) || (st.kind === 'mShow' && st.idx > 0))));
   $('#bTuMin').classList.toggle('hidden', !(tu && st.kind === 'mission'));
   $('#bTuExit').classList.toggle('hidden', !tu);
@@ -1717,6 +1765,106 @@ function reviveAll(){
   Store.update(roomPath(), upd).then(() => { toast(`♻️ 패자부활! ${out.length}명이 돌아왔어요`); Snd.start(); });
 }
 
+/* ---------------- 현장 추첨 (2026-12-03) ----------------
+   참여자(입장한 학생 전원, 탈락 여부 상관없음) 중에서 경품 당첨자를 한 명씩 뽑아요.
+   한 번 뽑힌 학생은 다시 뽑히지 않아요. 당첨자는 rooms/{방}/raffle/winners 에 저장되고, 학생 휴대폰에 '당첨!'이 떠요. */
+const RF = {
+  isOpen:false, rolling:false,
+  d(){ return H.data.raffle || {}; },
+  prize(){ return this.d().prize || '커피쿠폰'; },
+  count(){ return Math.max(1, Number(this.d().count) || 10); },
+  winners(){ const ps = H.data.players || {}; return Object.entries(this.d().winners || {}).map(([id, w]) => ({ id, n:w.n || 0, ...(ps[id] || { name:w.name, char:w.char }) })).sort((a, b) => a.n - b.n); },
+  pool(){ const won = this.d().winners || {}; return playersList().filter(p => !(p.id in won)); },
+  rnd(n){ try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; } catch (e) { return Math.floor(Math.random() * n); } },
+  async open(){
+    this.isOpen = true; this.render();
+    await Store.update(roomPath('raffle'), { open:true, prize:this.prize(), count:this.count() });
+  },
+  close(){
+    if (this.rolling) return;
+    this.isOpen = false; $('#rafov')?.remove();
+    Store.update(roomPath('raffle'), { open:false });
+  },
+  build(){
+    const ov = el(`<div class="rafov" id="rafov">
+      <div class="rf-head"><div class="rf-tag">LUCKY DRAW</div><h2><span id="rfPrize"></span> 추첨</h2><p id="rfInfo"></p></div>
+      <div class="rf-slot idle" id="rfSlot"><div class="e">🎁</div><div class="n">누가 뽑힐까요?</div></div>
+      <div class="rf-grid" id="rfGrid"></div>
+      <div class="rf-ctrl">
+        <label>상품 <input id="rfPrizeIn" maxlength="12"></label>
+        <label>인원 <input id="rfCount" type="number" min="1" max="200"></label>
+        <span class="sp"></span>
+        <button class="btn" id="rfReset">${ico('revive')}처음부터</button>
+        <button class="btn" id="rfAll">남은 인원 한 번에</button>
+        <button class="btn" id="rfClose">${ico('close')}닫기</button>
+        <button class="btn primary" id="rfDraw">한 명 뽑기${ico('next')}</button>
+      </div></div>`);
+    document.body.appendChild(ov);
+    $('#rfDraw').onclick = () => this.draw();
+    $('#rfAll').onclick = () => this.drawAll();
+    $('#rfClose').onclick = () => this.close();
+    $('#rfReset').onclick = () => this.reset();
+    $('#rfPrizeIn').onchange = e => Store.update(roomPath('raffle'), { prize:e.target.value.trim() || '커피쿠폰' });
+    $('#rfCount').onchange = e => Store.update(roomPath('raffle'), { count:Math.max(1, Math.min(200, Number(e.target.value) || 10)) });
+    return ov;
+  },
+  render(){
+    if (!this.isOpen) return;
+    if (!$('#rafov')) this.build();
+    const W = this.winners(), N = this.count(), pool = this.pool();
+    $('#rfPrize').textContent = this.prize();
+    $('#rfInfo').innerHTML = `참여자 <b>${playersList().length}</b>명 중 <b>${N}</b>명 · 지금까지 <b>${W.length}</b>명 당첨`;
+    if (document.activeElement !== $('#rfPrizeIn')) $('#rfPrizeIn').value = this.prize();
+    if (document.activeElement !== $('#rfCount')) $('#rfCount').value = N;
+    const k = JSON.stringify([N, W.map(w => [w.id, w.name, w.char])]);
+    if ($('#rfGrid').dataset.k !== k) {
+      $('#rfGrid').dataset.k = k;
+      $('#rfGrid').innerHTML = Array.from({ length:Math.max(N, W.length) }, (_, i) => { const w = W[i];
+        return w ? `<div class="rf-card on"><span class="no">${i + 1}</span><span class="e">${esc(w.char || '🎁')}</span><span class="n">${esc(w.name || '')}</span></div>`
+                 : `<div class="rf-card empty"><span class="no">${i + 1}</span><span class="e">❔</span></div>`; }).join('');
+    }
+    const done = W.length >= N || !pool.length;
+    $('#rfDraw').disabled = $('#rfAll').disabled = this.rolling || done;
+    $('#rfReset').disabled = $('#rfClose').disabled = this.rolling;
+    if (!this.rolling && done && W.length) { const s = $('#rfSlot'); if (!s.classList.contains('win')) { s.className = 'rf-slot idle'; s.innerHTML = `<div class="e">🎉</div><div class="n">${W.length >= N ? '추첨 끝! 축하해요' : '더 뽑을 학생이 없어요'}</div>`; } }
+  },
+  async draw(fast){
+    if (this.rolling) return;
+    const pool = this.pool();
+    if (this.winners().length >= this.count()) return toast(`${this.count()}명을 모두 뽑았어요`);
+    if (!pool.length) return toast('더 뽑을 학생이 없어요');
+    this.rolling = true; this.render(); Snd.c();
+    const pick = pool[this.rnd(pool.length)];
+    const slot = $('#rfSlot');
+    const show = p => { slot.innerHTML = `<div class="e">${esc(p.char || '🎁')}</div><div class="n">${esc(p.name || '')}</div>`; };
+    slot.className = 'rf-slot roll';
+    // 슬롯머신처럼 빠르게 돌다가 점점 느려지며 멈춰요
+    const steps = fast ? 10 : 26;
+    for (let i = 0; i < steps; i++) {
+      show(pool.length > 1 ? pool[this.rnd(pool.length)] : pick); Snd.tick();
+      await new Promise(r => setTimeout(r, 45 + Math.pow(i / steps, 3) * (fast ? 160 : 380)));
+    }
+    show(pick); slot.className = 'rf-slot'; void slot.offsetWidth; slot.className = 'rf-slot win';
+    Snd.ding(); setTimeout(() => Snd.start(), 150);
+    const r = slot.getBoundingClientRect(); FX.confetti?.(r.left + r.width / 2, r.top + r.height / 2, fast ? 24 : 50);
+    try { await Store.update(roomPath(`raffle/winners/${pick.id}`), { n:this.winners().length + 1, name:pick.name, char:pick.char, t:Store.now() }); }
+    finally { this.rolling = false; this.render(); }
+  },
+  async drawAll(){
+    if (this.rolling) return;
+    const left = Math.min(this.count() - this.winners().length, this.pool().length);
+    if (left <= 0) return;
+    if (!confirm(`남은 ${left}명을 한 번에 뽑을까요?`)) return;
+    for (let i = 0; i < left && this.isOpen; i++) { await this.draw(true); await new Promise(r => setTimeout(r, 700)); }
+  },
+  async reset(){
+    if (this.rolling || !this.winners().length) return;
+    if (!confirm('당첨 결과를 지우고 처음부터 다시 뽑을까요?\n(학생 휴대폰의 당첨 표시도 사라져요)')) return;
+    await Store.update(roomPath('raffle'), { winners:null });
+    const s = $('#rfSlot'); s.className = 'rf-slot idle'; s.innerHTML = '<div class="e">🎁</div><div class="n">누가 뽑힐까요?</div>';
+  },
+};
+
 // 연습퀴즈를 마치면: 참여자는 그대로, 생존·점수만 초기화하고 1탄을 골라 대기실로 (QR 다시 안 찍어도 됨)
 async function finishPractice(){
   if (!confirm('연습퀴즈를 마치고 대기실로 돌아갈까요?\n참여자는 그대로 두고 점수를 초기화한 뒤 1탄을 준비해요.\n(학생들은 QR을 다시 찍지 않아도 돼요)')) return;
@@ -1756,11 +1904,12 @@ function renderEnd(st){
     <p>${prac ? '이제 진짜 골든벨에 도전해요!' : golden ? `최후의 생존자 ${winners.length}명` : elim ? '모두 수고했어요!' : '가장 많이 맞힌 친구들'}</p>
     <div class="winners">${winners.slice(0,12).map((w,i)=>`<div style="animation-delay:${0.9 + i*0.12}s" class="winner fx-pop ${(!elim&&i===0)||golden?'top':''}">${!elim?`<div class="rank">${i+1}위</div>`:''}<div class="e">${esc(w.char)}</div><div class="n">${esc(w.name)}</div><div class="s">${w.score||0}문제 정답</div></div>`).join('')}${winners.length>12?`<div class="winner"><div class="n">외 ${winners.length-12}명</div></div>`:''}</div>
     <img class="hlogo end" src="${LOGO_W}" alt="동명대학교">
-    <div class="btns"><button class="btn" id="eBack">닫고 화면 보기</button>${prac ? '' : `<button class="btn" id="eTuai">${ico('bot')}TUAI 코너로</button>`}<button class="btn primary" style="margin-left:0" id="eNew">${prac ? '1탄 준비' : '새 게임'}${ico('next')}</button></div>
+    <div class="btns"><button class="btn" id="eBack">닫고 화면 보기</button><button class="btn" id="eRaffle">${ico('gift')}추첨</button>${prac ? '' : `<button class="btn" id="eTuai">${ico('bot')}TUAI 코너로</button>`}<button class="btn primary" style="margin-left:0" id="eNew">${prac ? '1탄 준비' : '새 게임'}${ico('next')}</button></div>
   </div>`);
   ov.dataset.k = k;
   document.body.appendChild(ov);
   $('#eBack').onclick = () => ov.style.display='none';
+  $('#eRaffle').onclick = () => RF.open();
   $('#eNew').onclick = prac ? finishPractice : newGame;
   if ($('#eTuai')) $('#eTuai').onclick = () => TU.start();
   for (let i=0;i<120;i++){
@@ -1947,6 +2096,7 @@ async function startPlayer(room){
   const base = `rooms/${P.room}`;
   Store.on(base+'/meta', v => { P.meta = v; renderPlayer(); });
   Store.on(base+'/state', v => { P.state = v; subQ(); renderPlayer(); });
+  Store.on(base+'/raffle', v => { P.raffle = v; renderPlayer(); });
   Store.on(base+'/players/'+P.pid, v => { const had = P.me; P.me = v; if (had && !v) P.kicked = true; renderPlayer(); });
   P.timerInt = setInterval(playerTimer, 250);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState==='visible') wake(); });
@@ -1978,6 +2128,10 @@ function renderPlayer(){
   const revQ = elim && !!st.question?.revival && ['question','locked','revealed','judged'].includes(ph);
   const out = elim && P.me.alive === false && !revQ;
   const c = P.me.color;
+  // 현장 추첨: 대기실·최종 결과 때만 휴대폰에 표시 (문제 푸는 중에는 방해하지 않음)
+  const rf = P.raffle || {}, myWin = rf.winners?.[P.pid], rfPrize = rf.prize || '커피쿠폰';
+  if (myWin && (ph === 'lobby' || ph === 'end')) return setView('rafwin|' + myWin.n, () => `<div class="player gold-bg" style="min-height:100dvh">${pTop()}<div class="pcenter"><div class="rfbig">🎉</div><h2>당첨!</h2><div class="rfprize">${esc(rfPrize)}</div><p>축하해요! 진행자에게<br>이 화면을 보여 주세요.</p><span class="chip">${myWin.n}번째 당첨 · ${esc(P.me.char)} ${esc(P.me.name)}</span></div></div>`, true);
+  if (rf.open && (ph === 'lobby' || ph === 'end')) return setView('rafwait', () => `${pTop()}<div class="pcenter"><div class="bige">🎁</div><h2>${esc(rfPrize)} 추첨 중!</h2><p>스크린을 봐 주세요.<br>당첨되면 이 화면이 바뀌어요.</p></div>`);
   if (ph === 'end') {
     const win = elim && !out;
     if (st.practice) return setView('end|practice', () => `<div class="player" style="min-height:100dvh">${pTop()}<div class="pcenter"><div class="bige">${esc(P.me.char)}</div><h2>연습 끝!</h2><p>이제 진짜 골든벨에 도전해요.<br>진행자가 시작할 때까지 기다려 주세요!</p><span class="chip">연습에서 맞힌 문제 ${P.me.score||0}개</span></div></div>`, true);
@@ -2037,7 +2191,7 @@ function setView(key, htmlFn, full, after){
   app.innerHTML = htmlFn();
   after && after();
   FX.playerEnter(app);
-  if (/^judged\|.*\|true$/.test(key) || /^end\|true$/.test(key)) setTimeout(() => FX.confetti(innerWidth/2, innerHeight*.35, 40), 250);
+  if (/^judged\|.*\|true$/.test(key) || /^end\|true$/.test(key) || /^rafwin/.test(key)) setTimeout(() => FX.confetti(innerWidth/2, innerHeight*.35, 40), 250);
 }
 
 function renderJoin(){
