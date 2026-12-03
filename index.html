@@ -946,7 +946,7 @@ body:has(#endov:not([style*="none"])) #app{opacity:0;pointer-events:none}
   background:radial-gradient(60% 50% at 50% 35%,rgba(255,79,216,.16),transparent 70%);overflow:auto}
 body.rf-on #app,body.rf-on .endov{visibility:hidden}   /* 추첨 중에는 뒤 화면을 숨기고, 흐르는 별 배경(#stageBg)만 보여요 */
 .rf-drum{position:relative}
-.rf-dlab{position:absolute;left:0;right:0;top:2px;text-align:center;font-family:var(--pix);font-size:13px;color:var(--cy);text-shadow:0 0 8px var(--cy);letter-spacing:3px}
+.rf-dlab{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-family:var(--pix);font-size:13px;color:var(--cy);text-shadow:0 0 8px var(--cy);letter-spacing:3px}
 .rf-px{font-family:var(--pix);font-size:clamp(14px,2vh,20px);letter-spacing:3px;color:var(--cy);text-shadow:0 0 10px var(--cy)}
 .rf-slot.idle .rf-px{animation:spBlink 1s steps(1) infinite}
 .rf-slot.win .rf-px{color:var(--yl);text-shadow:0 0 12px var(--yl),3px 3px 0 #b8550a;font-size:clamp(20px,3vh,30px);animation:spBlink .5s steps(1) 6}
@@ -1009,6 +1009,15 @@ body.rf-on #app,body.rf-on .endov{visibility:hidden}   /* 추첨 중에는 뒤 �
 .rf-ctrl .sp{flex:1}
 .rf-ctrl .btn.primary{margin-left:0}
 @media (max-width:1100px){.rf-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.rf-drum{width:300px;height:320px}}
+.rafov.race{gap:clamp(8px,1.4vh,14px);padding-top:clamp(10px,2vh,22px)}
+.rafov.race .rf-head h2{font-size:clamp(34px,5vh,56px);margin-top:2px}
+.rafov.race .rf-head p{font-size:clamp(16px,2.2vh,22px)}
+.rf-stage.race{position:relative;flex:1;min-height:300px;width:min(1900px,97vw)}
+.rf-stage.race canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rf-charge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,80%);display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px 28px;background:rgba(8,11,40,.92);border:4px solid var(--mg);border-radius:16px;box-shadow:var(--glow-mg)}
+.rf-charge[hidden]{display:none}
+.rafov.race .rf-card{min-height:clamp(44px,6vh,60px)}
+.rf-myball{width:150px;height:150px;margin:8px auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:84px;line-height:1;background:var(--bc);border:5px solid #fff;box-shadow:0 0 30px var(--bc);animation:rfShake .5s linear infinite}
 .rf-tap{width:min(72vw,280px);height:min(72vw,280px);border-radius:50%;border:6px solid var(--yl);background:radial-gradient(circle at 35% 30%,#fff6a8,var(--yl) 40%,#c77a06 100%);color:#3a1d00;font-family:var(--pix);font-size:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;box-shadow:0 0 30px rgba(255,225,74,.6),0 10px 0 #8a4f00;touch-action:manipulation;user-select:none;-webkit-user-select:none;margin-top:18px;cursor:pointer}
 .rf-tap small{font-family:var(--fun);font-size:22px}
 .rf-tap.hit{animation:rfHit .12s ease-out}
@@ -1809,8 +1818,221 @@ function reviveAll(){
 /* ---------------- 현장 추첨 (2026-12-03) ----------------
    참여자(입장한 학생 전원, 탈락 여부 상관없음) 중에서 경품 당첨자를 한 명씩 뽑아요.
    한 번 뽑힌 학생은 다시 뽑히지 않아요. 당첨자는 rooms/{방}/raffle/winners 에 저장되고, 학생 휴대폰에 '당첨!'이 떠요. */
+/* ---------------- 우주 공 레이스 추첨 (2026-12-03 Ri 요청) ----------------
+   참여자 전원의 공이 한꺼번에 우주 코스를 굴러 내려가고, 먼저 골인한 순서대로 당첨돼요.
+   출발 순서는 무작위로 섞고, 공끼리·장애물에 부딪히는 건 물리 계산이라 누가 이길지 아무도 몰라요.
+   코스: 출발 상자 → 소행성 지대(행성 범퍼) → 지그재그 미끄럼틀 → 위성 풍차(도는 막대) → 별 핀 → 웜홀 깔때기 → GOAL */
+const MR = {
+  W:1000, R:18, G:1200, H:1/240,
+  walls:[], pegs:[], rotors:[], balls:[], need:10, order:0, t:0, t0:0, raf:0, acc:0, lastT:0,
+  started:false, running:false, cam:null, fast:false, shake:0, banners:[], key:'', onFinish:null, lastTick:0,
+  course(){
+    const W = [], P = [], Ro = [], s = (x1, y1, x2, y2, o) => W.push({ x1, y1, x2, y2, ...(o || {}) });
+    this.top = -460; this.gateY = 300; this.goalY = 6520; this.L = 6680;
+    s(60, this.top, 60, this.L); s(940, this.top, 940, this.L); s(60, this.top, 940, this.top);
+    s(60, this.gateY, 940, this.gateY, { gate:true });
+    const kick = (y, d) => { s(60, y - 60, 60 + d, y); s(60 + d, y, 60, y + 60); s(940, y - 60, 940 - d, y); s(940 - d, y, 940, y + 60); }; // 벽에 붙은 공을 가운데로 밀어 주는 혹
+    const fun = (y, h) => { s(60, y, 400, y + h); s(940, y, 600, y + h); };                 // 가운데로 모으는 깔때기
+    s(60, 340, 390, 580); s(940, 340, 610, 580);                                            // 출발 깔때기
+    [[250,730,48],[500,850,60],[750,730,48],[200,1010,34],[385,1070,52],[615,1070,52],[800,1010,34],[260,1290,46],[500,1330,28],[740,1290,46]]
+      .forEach(([x, y, r], i) => P.push({ x, y, r, ring:r >= 46, c:i }));                    // 소행성 지대
+    kick(880, 100); kick(1170, 110);
+    s(60,1440,690,1600); s(940,1720,310,1880); s(60,2000,690,2160); s(940,2280,310,2440);  // 지그재그 미끄럼틀
+    fun(2490, 90);
+    Ro.push({ x:500, y:2720, len:300, w:1.8, a:0 }, { x:270, y:2950, len:360, w:-1.5, a:Math.PI / 2 }, { x:730, y:2950, len:360, w:1.5, a:0 }, { x:500, y:3180, len:320, w:-1.9, a:.4 }); // 위성 풍차
+    for (let i = 0; i < 5; i++) { const y = 3380 + i * 140; (i % 2 ? [275,485,695] : [170,380,590,800]).forEach(x => P.push({ x, y, r:20, star:true })); } // 별 핀
+    kick(3520, 120); kick(3800, 120);
+    fun(4120, 340);                                                                          // 웜홀 깔때기
+    P.push({ x:500, y:4530, r:30, c:5 });
+    Ro.push({ x:500, y:4680, len:320, w:2.3, a:0 });
+    s(60,4840,690,4990); s(940,5110,310,5260); s(60,5380,690,5530); s(940,5650,310,5800);  // 혜성 미끄럼틀
+    fun(5840, 90);
+    [[500,6010,40],[330,6150,46],[670,6150,46],[500,6300,40]].forEach(([x, y, r], i) => P.push({ x, y, r, ring:r >= 46, c:i + 2 })); // 행성 관문
+    kick(6250, 110);
+    this.walls = W; this.pegs = P; this.rotors = Ro;
+    this.zones = [[620,'ASTEROID BELT'],[1400,'ZIGZAG SLIDE'],[2540,'SATELLITE MILL'],[3300,'STAR FIELD'],[4060,'WORMHOLE'],[4780,'COMET SLIDE'],[5900,'PLANET GATE']];
+  },
+  shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = RF.rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; },
+  setup(pool){
+    if (!this.walls.length) this.course();
+    const R = this.R, cols = Math.floor((880 - 2 * R) / (2 * R + 6)), gap = 880 / cols;
+    this.balls = this.shuffle(pool).map((p, i) => ({ id:p.id, name:p.name || '', char:p.char || '🎁', color:p.color || '#ffe14a',
+      x:60 + gap * (i % cols + .5) + (Math.random() - .5) * 4, y:this.gateY - R - 4 - Math.floor(i / cols) * (2 * R + 6), vx:0, vy:0, best:0, bt:0, fin:0 }));
+    this.key = pool.map(p => p.id).sort().join(','); this.order = 0; this.t = 0; this.started = false; this.running = true; this.fast = false; this.banners = []; this.cam = null;
+    this.rotors.forEach((r, i) => r.a = i * .7);
+  },
+  syncIdle(pool){ if (this.started) return; const k = pool.map(p => p.id).sort().join(','); if (k !== this.key) this.setup(pool); },
+  go(){ this.started = true; this.t0 = this.t; for (const b of this.balls) { b.best = b.y; b.bt = this.t; } this.banner('GO!', '', '#5dff8a'); },
+  banner(big, small, color){ this.banners.push({ big, small, color, t:performance.now() }); },
+  hitSeg(b, x1, y1, x2, y2, e, ro){
+    const R = this.R + 4;
+    if (b.x < Math.min(x1, x2) - R || b.x > Math.max(x1, x2) + R || b.y < Math.min(y1, y2) - R || b.y > Math.max(y1, y2) + R) return;
+    const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+    let t = ((b.x - x1) * dx + (b.y - y1) * dy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = x1 + t * dx, py = y1 + t * dy; let nx = b.x - px, ny = b.y - py; const d2 = nx * nx + ny * ny;
+    if (d2 >= R * R) return;
+    const d = Math.sqrt(d2) || 1e-6; nx /= d; ny /= d; b.x = px + nx * R; b.y = py + ny * R;
+    const sx = ro ? -ro.w * (py - ro.y) : 0, sy = ro ? ro.w * (px - ro.x) : 0;
+    let rx = b.vx - sx, ry = b.vy - sy; const vn = rx * nx + ry * ny;
+    if (vn < 0) { rx -= (1 + e) * vn * nx; ry -= (1 + e) * vn * ny; rx *= .997; ry *= .997; }
+    b.vx = rx + sx; b.vy = ry + sy;
+  },
+  step(h){
+    this.t += h;
+    if (this.started) for (const ro of this.rotors) ro.a += ro.w * h;
+    const R = this.R, live = this.balls.filter(b => !b.fin), sh = this.shake;
+    for (const b of live) {
+      if (!this.started && sh && Math.random() < .004 + .03 * sh) { b.vy -= 250 + 650 * sh * Math.random(); b.vx += (Math.random() - .5) * 400 * sh; } // 출발 전: 두드릴수록 들썩들썩
+      b.vy += this.G * h;
+      const sp = Math.hypot(b.vx, b.vy); if (sp > 850) { b.vx *= 850 / sp; b.vy *= 850 / sp; }
+      b.x += b.vx * h; b.y += b.vy * h;
+      for (const w of this.walls) if (!(w.gate && this.started)) this.hitSeg(b, w.x1, w.y1, w.x2, w.y2, .3);
+      for (const p of this.pegs) {
+        const dx = b.x - p.x, dy = b.y - p.y, m = p.r + R; if (dx > m || dx < -m || dy > m || dy < -m) continue;
+        const d2 = dx * dx + dy * dy; if (d2 >= m * m) continue;
+        const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d; b.x = p.x + nx * m; b.y = p.y + ny * m;
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) { b.vx -= 1.7 * vn * nx; b.vy -= 1.7 * vn * ny; const a = (Math.random() - .5) * .16, c = Math.cos(a), s = Math.sin(a), vx = b.vx; b.vx = vx * c - b.vy * s; b.vy = vx * s + b.vy * c;
+          if (vn < -200) { p.hit = performance.now(); const now = performance.now(); if (this.started && now - this.lastTick > 70) { this.lastTick = now; Snd.tone(p.star ? 1400 + Math.random() * 500 : 500 + p.r * 6, .04, 'square', .025); } } }
+      }
+      for (const ro of this.rotors) {
+        const cx = Math.cos(ro.a) * ro.len / 2, cy = Math.sin(ro.a) * ro.len / 2;
+        if (Math.abs(b.x - ro.x) > ro.len / 2 + R + 6 || Math.abs(b.y - ro.y) > ro.len / 2 + R + 6) continue;
+        this.hitSeg(b, ro.x - cx, ro.y - cy, ro.x + cx, ro.y + cy, .45, ro);
+      }
+      if (this.started) {
+        if (b.y > b.best + 25) { b.best = b.y; b.bt = this.t; }
+        else if (this.t - b.bt > 2.6) { b.vx += (Math.random() - .5) * 700; b.vy = -350; b.bt = this.t; }  // 끼어서 멈춘 공은 살짝 튕겨 줘요
+        if (b.y > this.goalY) { b.fin = ++this.order; b.ft = this.t - this.t0; this.onFinish?.(b); }
+      }
+    }
+    live.sort((a, b) => a.y - b.y);                               // 공끼리 부딪히기
+    const n = live.length, m = 2 * R;
+    for (let i = 0; i < n; i++) { const a = live[i]; if (a.fin) continue;
+      for (let j = i + 1; j < n; j++) { const c = live[j], dy = c.y - a.y; if (dy >= m) break; if (c.fin) continue;
+        const dx = c.x - a.x; if (dx >= m || dx <= -m) continue; const d2 = dx * dx + dy * dy; if (d2 >= m * m || d2 === 0) continue;
+        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, o = (m - d) / 2; a.x -= nx * o; a.y -= ny * o; c.x += nx * o; c.y += ny * o;
+        const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny; if (rv < 0) { const k = rv * .6; a.vx += k * nx; a.vy += k * ny; c.vx -= k * nx; c.vy -= k * ny; } } }
+  },
+  loop(){
+    const f = now => {
+      if (!RF.isOpen) return;
+      const dt = Math.min(.05, (now - (this.lastT || now)) / 1000); this.lastT = now;
+      if (this.running) { this.acc += dt * (this.fast ? 2 : 1); let k = 0; while (this.acc >= this.H && k++ < 40) { this.step(this.H); this.acc -= this.H; } if (k >= 40) this.acc = 0; }
+      this.paint(now); this.raf = requestAnimationFrame(f);
+    };
+    cancelAnimationFrame(this.raf); this.lastT = 0; this.raf = requestAnimationFrame(f);
+  },
+  PLANET:['#ff9a1a','#33f0ff','#ff4fd8','#a78bfa','#5dff8a','#ff4d6d','#ffe14a'],
+  paint(now){
+    const c = $('#rfCan'); if (!c) return; const cw = c.clientWidth, ch = c.clientHeight, dpr = devicePixelRatio || 1; if (!cw || !ch) return;
+    if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); }
+    const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+    const s = Math.min(ch / 640, cw * .5 / this.W), vh = ch / s, ox = (cw - this.W * s) / 2, R = this.R;
+    const live = this.balls.filter(b => !b.fin);
+    let ty;
+    if (!this.started) ty = this.gateY + 40 - vh * .8;
+    else if (this.order >= this.need || !live.length) ty = this.goalY + 60 - vh * .75;
+    else ty = Math.max(...live.map(b => b.y)) - vh * .6;           // 맨 앞 공을 따라가요
+    ty = Math.max(this.top - 10, Math.min(this.L - vh, ty));
+    this.cam = this.cam == null ? ty : this.cam + (ty - this.cam) * .08;
+    const cy = this.cam, PIX = "'Press Start 2P', monospace", FUN = "'Do Hyeon','Pretendard',sans-serif";
+    ctx.save(); ctx.translate(ox, -cy * s); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(6,8,30,.66)'; ctx.fillRect(60, Math.max(this.top, cy), 880, vh);
+    ctx.font = `28px ${PIX}`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(51,240,255,.22)';
+    for (const [y, t] of this.zones) if (y > cy - 60 && y < cy + vh + 60) ctx.fillText(t, 500, y);
+    // GOAL 띠
+    const gy = this.goalY;
+    if (gy > cy - 200 && gy < cy + vh + 200) {
+      const lg = ctx.createLinearGradient(0, gy - 160, 0, gy); lg.addColorStop(0, 'rgba(255,225,74,0)'); lg.addColorStop(1, 'rgba(255,225,74,.28)');
+      ctx.fillStyle = lg; ctx.fillRect(60, gy - 160, 880, 160);
+      for (let i = 0; i < 22; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? '#ffe14a' : '#1a1450'; ctx.fillRect(60 + i * 40, gy + j * 20, 40, 20); }
+      ctx.font = `44px ${PIX}`; ctx.fillStyle = '#ffe14a'; ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 18; ctx.fillText('GOAL', 500, gy + 110); ctx.shadowBlur = 0;
+    }
+    // 벽 (네온)
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#33f0ff'; ctx.lineWidth = 7; ctx.shadowColor = '#33f0ff'; ctx.shadowBlur = 14; ctx.beginPath();
+    for (const w of this.walls) { if (w.gate) continue; if (Math.max(w.y1, w.y2) < cy - 20 || Math.min(w.y1, w.y2) > cy + vh + 20) continue; ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); }
+    ctx.stroke(); ctx.shadowBlur = 0;
+    if (!this.started) { const bl = Math.floor(now / 400) % 2; ctx.setLineDash([24, 14]); ctx.strokeStyle = bl ? '#ff4fd8' : '#ffe14a'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(60, this.gateY); ctx.lineTo(940, this.gateY); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = `26px ${PIX}`; ctx.fillStyle = bl ? '#ff4fd8' : '#ffe14a'; ctx.fillText('READY', 500, this.gateY + 60); }
+    // 행성 범퍼 · 별 핀
+    for (const p of this.pegs) {
+      if (p.y < cy - 80 || p.y > cy + vh + 80) continue;
+      const lit = p.hit && now - p.hit < 160;
+      if (p.star) { ctx.fillStyle = lit ? '#fff' : '#ffe14a'; ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = lit ? 22 : 8; const r = p.r, q = r * .38;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + q, p.y - q); ctx.lineTo(p.x + r, p.y); ctx.lineTo(p.x + q, p.y + q); ctx.lineTo(p.x, p.y + r); ctx.lineTo(p.x - q, p.y + q); ctx.lineTo(p.x - r, p.y); ctx.lineTo(p.x - q, p.y - q); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0; continue; }
+      const col = this.PLANET[p.c % this.PLANET.length];
+      const g = ctx.createRadialGradient(p.x - p.r * .35, p.y - p.r * .35, p.r * .1, p.x, p.y, p.r);
+      g.addColorStop(0, '#fff'); g.addColorStop(.25, lit ? '#fff' : col); g.addColorStop(1, '#120c3a');
+      ctx.shadowColor = col; ctx.shadowBlur = lit ? 30 : 12; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      if (p.ring) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * 1.55, p.r * .42, -.35, 0, Math.PI * 2); ctx.stroke(); }
+    }
+    // 위성 풍차
+    for (const ro of this.rotors) {
+      if (ro.y < cy - 300 || ro.y > cy + vh + 300) continue;
+      const dx = Math.cos(ro.a) * ro.len / 2, dy = Math.sin(ro.a) * ro.len / 2;
+      ctx.strokeStyle = '#ff4fd8'; ctx.shadowColor = '#ff4fd8'; ctx.shadowBlur = 16; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(ro.x - dx, ro.y - dy); ctx.lineTo(ro.x + dx, ro.y + dy); ctx.stroke();
+      ctx.fillStyle = '#ffe14a'; ctx.shadowColor = '#ffe14a'; ctx.fillRect(ro.x - 11, ro.y - 11, 22, 22); ctx.shadowBlur = 0;
+      ctx.fillStyle = '#33f0ff'; ctx.fillRect(ro.x - dx - 7, ro.y - dy - 7, 14, 14); ctx.fillRect(ro.x + dx - 7, ro.y + dy - 7, 14, 14);
+    }
+    // 공 (학생 색 + 캐릭터 + 이름)
+    const lead = this.started ? live.reduce((m, b) => (!m || b.y > m.y ? b : m), null) : null;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const b of live) {
+      if (b.y < cy - 40 || b.y > cy + vh + 40) continue;
+      ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = b === lead ? '#ffe14a' : 'rgba(255,255,255,.85)'; ctx.stroke();
+      ctx.font = `${R * 1.25}px sans-serif`; ctx.fillText(b.char, b.x, b.y + 1);
+    }
+    ctx.textAlign = 'left'; ctx.font = `${Math.round(19 / Math.max(s, .6))}px ${FUN}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineJoin = 'round';
+    for (const b of live) { if (b.y < cy - 40 || b.y > cy + vh + 40) continue; ctx.strokeText(b.name, b.x + R + 5, b.y); ctx.fillStyle = b.color; ctx.fillText(b.name, b.x + R + 5, b.y); }
+    if (lead) { ctx.textAlign = 'center'; ctx.font = `${R * 1.4}px sans-serif`; ctx.fillText('👑', lead.x, lead.y - R * 1.9); }
+    ctx.restore(); ctx.textBaseline = 'alphabetic';
+    // 왼쪽 미니맵
+    const side = ox - 24, mh = ch - 24, mw = Math.min(side - 16, mh * this.W / (this.L - this.top));
+    if (mw > 40) {
+      const ms = mw / this.W, mx = (ox - mw) / 2 - 4, my = 12 + (mh - (this.L - this.top) * ms) / 2, Y = y => my + (y - this.top) * ms;
+      ctx.fillStyle = 'rgba(6,8,30,.75)'; ctx.fillRect(mx, my, mw, (this.L - this.top) * ms);
+      ctx.strokeStyle = 'rgba(51,240,255,.6)'; ctx.lineWidth = 1.5; ctx.beginPath();
+      for (const w of this.walls) if (!w.gate || !this.started) { ctx.moveTo(mx + w.x1 * ms, Y(w.y1)); ctx.lineTo(mx + w.x2 * ms, Y(w.y2)); } ctx.stroke();
+      ctx.fillStyle = '#ffe14a'; ctx.fillRect(mx, Y(this.goalY), mw, 3);
+      for (const b of live) { ctx.fillStyle = b.color; ctx.fillRect(mx + b.x * ms - 2, Y(b.y) - 2, 4, 4); }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(mx + 1, Y(cy), mw - 2, vh * ms);
+    }
+    // 오른쪽 순위
+    const rx = ox + this.W * s + 22, rw = cw - rx - 12;
+    if (rw > 150) {
+      const fins = this.balls.filter(b => b.fin).sort((a, b) => a.fin - b.fin), rows = [...fins, ...live.slice().sort((a, b) => b.y - a.y)];
+      const lh = Math.max(22, Math.min(30, (ch - 70) / 15)), max = Math.floor((ch - 64) / lh);
+      ctx.font = `${Math.round(lh * .55)}px ${PIX}`; ctx.fillStyle = '#ffe14a'; ctx.textAlign = 'left'; ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 10;
+      ctx.fillText(`GOAL ${Math.min(this.order, this.need)}/${this.need}`, rx, 34); ctx.shadowBlur = 0;
+      rows.slice(0, max).forEach((b, i) => {
+        const y = 64 + i * lh, win = b.fin && b.fin <= this.need;
+        ctx.globalAlpha = b.fin ? 1 : .75;
+        if (win) { ctx.fillStyle = 'rgba(255,225,74,.16)'; ctx.fillRect(rx - 6, y - lh * .72, rw, lh - 2); }
+        ctx.font = `${Math.round(lh * .42)}px ${PIX}`; ctx.fillStyle = win ? '#ffe14a' : '#8c93c9'; ctx.fillText(String(i + 1).padStart(2, ' '), rx, y - 2);
+        ctx.font = `${Math.round(lh * .72)}px ${FUN}`; ctx.fillStyle = win ? '#fff' : b.color;
+        let nm = `${b.char} ${b.name}`; while (ctx.measureText(nm).width > rw - 70 && nm.length > 3) nm = nm.slice(0, -1);
+        ctx.fillText(nm, rx + lh * 1.5, y); if (win) { ctx.font = `${Math.round(lh * .7)}px sans-serif`; ctx.fillText('🏆', rx + rw - lh * 1.3, y); }
+        ctx.globalAlpha = 1;
+      });
+    }
+    // 시간
+    if (this.started) { const tt = Math.floor(((this.order >= this.need ? this.endT : this.t) - this.t0) || 0);
+      ctx.font = `20px ${PIX}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(`${String(Math.floor(tt / 60)).padStart(2, '0')}:${String(tt % 60).padStart(2, '0')}`, cw / 2, ch - 18); }
+    // 골인 알림
+    this.banners = this.banners.filter(b => now - b.t < 1700);
+    const bn = this.banners[this.banners.length - 1];
+    if (bn) { const q = (now - bn.t) / 1700, sc = q < .12 ? .6 + q / .12 * .4 : 1; ctx.save(); ctx.globalAlpha = q > .8 ? (1 - q) / .2 : 1; ctx.translate(cw / 2, ch * .3); ctx.scale(sc, sc); ctx.textAlign = 'center';
+      const bs = Math.min(64, ch * .1); ctx.font = `${bs}px ${PIX}`; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; ctx.strokeText(bn.big, 0, 0); ctx.fillStyle = bn.color; ctx.shadowColor = bn.color; ctx.shadowBlur = 24; ctx.fillText(bn.big, 0, 0); ctx.shadowBlur = 0;
+      if (bn.small) { ctx.font = `${bs * 1.05}px ${FUN}`; ctx.strokeText(bn.small, 0, bs * 1.35); ctx.fillStyle = '#fff'; ctx.fillText(bn.small, 0, bs * 1.35); }
+      ctx.restore(); }
+  },
+};
+
 const RF = {
   isOpen:false, rolling:false, balls:[], mixing:0, raf:0, lastWin:null,
+  style:'race',  // 추첨 방식: 'race'(우주 공 레이스, 기본) · 'ufo'(UFO) · 'gacha'(우주 뽑기 기계) · 'hole'(블랙홀 소용돌이)
   d(){ return H.data.raffle || {}; },
   prize(){ return this.d().prize || '커피쿠폰'; },
   count(){ return Math.max(1, Number(this.d().count) || 10); },
@@ -1819,32 +2041,37 @@ const RF = {
   rnd(n){ try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; } catch (e) { return Math.floor(Math.random() * n); } },
   async open(){
     this.isOpen = true; document.body.classList.add('rf-on'); this.render();
-    await Store.update(roomPath('raffle'), { open:true, prize:this.prize(), count:this.count() });
+    await Store.update(roomPath('raffle'), { open:true, prize:this.prize(), count:this.count(), style:this.style });
   },
   close(){
     if (this.rolling) return;
-    this.isOpen = false; document.body.classList.remove('rf-on'); cancelAnimationFrame(this.raf); this.raf = 0; this.balls = []; this.ballsLive = []; $("#rafov")?.remove();
+    this.isOpen = false; document.body.classList.remove('rf-on'); cancelAnimationFrame(this.raf); cancelAnimationFrame(MR.raf); MR.key = ''; MR.started = false; this.raf = 0; this.balls = []; this.ballsLive = []; $("#rafov")?.remove();
     Store.update(roomPath('raffle'), { open:false });
   },
   build(){
-    const ov = el(`<div class="rafov" id="rafov">
+    const race = this.style === 'race';
+    const ov = el(`<div class="rafov${race ? ' race' : ''}" id="rafov">
       <div class="rf-head"><div class="rf-tag">LUCKY DRAW</div><h2><span id="rfPrize"></span> 추첨</h2><p id="rfInfo"></p></div>
-      <div class="rf-stage">
-        <div class="rf-drum"><canvas id="rfCan"></canvas><div class="rf-dlab">GALAXY DRAW</div></div>
+      ${race ? `<div class="rf-stage race"><canvas id="rfCan"></canvas><div class="rf-charge" id="rfCharge" hidden></div></div>` : `<div class="rf-stage">
+        <div class="rf-drum"><canvas id="rfCan"></canvas><div class="rf-dlab" id="rfDlab"></div></div>
         <div class="rf-slot idle" id="rfSlot"></div>
-      </div>
+      </div>`}
       <div class="rf-grid" id="rfGrid"></div>
       <div class="rf-ctrl">
         <label>상품 <input id="rfPrizeIn" maxlength="12"></label>
         <label>인원 <input id="rfCount" type="number" min="1" max="200"></label>
         <span class="sp"></span>
         <button class="btn" id="rfReset">${ico('revive')}처음부터</button>
-        <button class="btn" id="rfAll">남은 인원 한 번에</button>
+        ${race ? '' : '<button class="btn" id="rfAll">남은 인원 한 번에</button>'}
         <button class="btn" id="rfClose">${ico('close')}닫기</button>
-        <button class="btn primary" id="rfDraw">한 명 뽑기${ico('next')}</button>
+        <button class="btn primary" id="rfDraw">${race ? '레이스 시작' : '한 명 뽑기'}${ico('next')}</button>
       </div></div>`);
     document.body.appendChild(ov);
-    this.idleSlot();
+    if (race) { $('#rfDraw').onclick = () => this.draw(); $('#rfClose').onclick = () => this.close(); $('#rfReset').onclick = () => this.reset();
+      $('#rfPrizeIn').onchange = e => Store.update(roomPath('raffle'), { prize:e.target.value.trim() || '커피쿠폰' });
+      $('#rfCount').onchange = e => Store.update(roomPath('raffle'), { count:Math.max(1, Math.min(200, Number(e.target.value) || 10)) });
+      MR.key = ''; MR.started = false; MR.setup(this.pool()); MR.loop(); return ov; }
+    this.idleSlot(); $('#rfDlab').textContent = { ufo:'UFO LUCKY DRAW', gacha:'SPACE GACHA', hole:'BLACK HOLE DRAW' }[this.style] || '';
     $('#rfDraw').onclick = () => this.draw();
     $('#rfAll').onclick = () => this.drawAll();
     $('#rfClose').onclick = () => this.close();
@@ -1871,15 +2098,25 @@ const RF = {
         return w ? `<div class="rf-card on"><span class="no">${i + 1}</span>${this.ballHtml(w, 'sm')}<span class="n">${esc(w.name || '')}</span></div>`
                  : `<div class="rf-card empty"><span class="no">${i + 1}</span><div class="rf-ball sm q">?</div></div>`; }).join('');
     }
-    this.syncBalls();
     const done = W.length >= N || !pool.length;
+    if (this.style === 'race') {
+      if (!this.rolling) { MR.syncIdle(pool); $('#rfDraw').disabled = done; }
+      $('#rfReset').disabled = $('#rfClose').disabled = this.rolling;
+      return;
+    }
+    this.syncBalls();
     $('#rfDraw').disabled = $('#rfAll').disabled = this.rolling || done;
     $('#rfReset').disabled = $('#rfClose').disabled = this.rolling;
     if (!this.rolling && done && W.length && !$('#rfSlot').classList.contains('win')) this.idleSlot(W.length >= N ? '추첨 끝! 축하해요' : '더 뽑을 학생이 없어요');
   },
 
   /* ---- 로또 추첨기: 투명한 통 안에서 학생 공(캐릭터·색)이 굴러다녀요 ---- */
-  geo(){ const c = $('#rfCan'); if (!c) return null; const w = c.clientWidth, h = c.clientHeight; const R = Math.min(w * .45, (h - 14) / 2.95); return { c, w, h, cx:w / 2, cy:h - R - 8, R }; /* 위쪽 출구 관까지 캔버스 안에 들어오게 */ },
+  /* UFO 추첨기: 위는 유리 돔(공이 도는 곳), 가운데는 접시 몸체(불빛), 아래로 견인 광선이 나와 당첨 공을 내려보내요 */
+  geo(){ const c = $('#rfCan'); if (!c) return null; const w = c.clientWidth, h = c.clientHeight;
+    if (this.style === 'gacha') { const R = Math.min(w / 2.7, (h - 16) / 3.3), cy = R + 26, floor = cy + R * .62; return { c, w, h, cx:w / 2, cy, R, floor, hull:h - R * .62, bottom:h - 8 }; }
+    if (this.style === 'hole') { const R = Math.min(w * .47, h * .5); return { c, w, h, cx:w / 2, cy:h * .45, R, floor:1e9, hull:h * .45, bottom:h - 8 }; }
+    const R = Math.min(w / 3.2, (h - 16) / 3.45), cy = R * .3 + R + 6, floor = cy + R * .62;
+    return { c, w, h, cx:w / 2, cy, R, floor, hull:floor + R * .42, bottom:h - 6 }; },
   // 통 안의 공은 장식이에요: 학생 수와 상관없이 크고 적게(최대 16개), 그림 없이 단색으로 보여 줘요 (빽빽하면 보기 불편해서)
   BALL_COLORS:['#ffe14a','#33f0ff','#ff4fd8','#5dff8a','#ff9a1a','#a78bfa','#ff4d6d','#ffffff'],
   syncBalls(){
@@ -1888,7 +2125,7 @@ const RF = {
     this.balls = this.balls.filter(b => b.out);
     const cur = this.ballsLive || [];
     while (cur.length > want) cur.pop();
-    this.r = g.R * (want > 10 ? .17 : .2);
+    this.r = g.R * (want > 10 ? .16 : .19);
     while (cur.length < want) { const i = cur.length, a = Math.random() * Math.PI * 2, d = Math.random() * (g.R - this.r) * .7;
       cur.push({ ring:(this.seq || 0) % 4 === 1, id:'b' + i + '_' + Math.random(), color:this.BALL_COLORS[(this.seq = (this.seq || 0) + 1) % this.BALL_COLORS.length], x:g.cx + Math.cos(a) * d, y:g.cy + Math.sin(a) * d, vx:(Math.random() - .5) * 2, vy:(Math.random() - .5) * 2 }); }
     this.ballsLive = cur;
@@ -1908,6 +2145,7 @@ const RF = {
     cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(step);
   },
   physics(g){
+    if (this.style === 'hole') return this.physHole(g);
     const r = this.r, B = this.balls.filter(b => !b.out), mix = this.mixing;
     for (const b of B) {
       b.vy += .32;                                              // 중력
@@ -1921,6 +2159,7 @@ const RF = {
       b.x += b.vx; b.y += b.vy;
       const dx = b.x - g.cx, dy = b.y - g.cy, d = Math.hypot(dx, dy) || 1, lim = g.R - r;
       if (d > lim) { const nx = dx / d, ny = dy / d; b.x = g.cx + nx * lim; b.y = g.cy + ny * lim; const vn = b.vx * nx + b.vy * ny; if (vn > 0) { b.vx -= 1.75 * vn * nx; b.vy -= 1.75 * vn * ny; } }
+      if (b.y > g.floor - r) { b.y = g.floor - r; if (b.vy > 0) b.vy *= -.55; }   // 돔 바닥(접시 윗면)
     }
     for (let it = 0; it < 2; it++) for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
       const a = B[i], b = B[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, m = 2 * r;
@@ -1931,43 +2170,173 @@ const RF = {
       if (rv < 0) { const k = rv * .9; a.vx += k * nx; a.vy += k * ny; b.vx -= k * nx; b.vy -= k * ny; }
     }
     const t = performance.now();
-    for (const b of this.balls) if (b.out) {                     // 뽑힌 공: 통 위 출구로 쏙 올라가요
-      const q = Math.min(1, (t - b.out.t0) / b.out.dur), e = q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
-      const ty = g.cy - g.R - r * 2.6;
-      b.x = b.out.x + (g.cx - b.out.x) * e; b.y = b.out.y + (ty - b.out.y) * e; b.scale = 1 + e * .6;
+    for (const b of this.balls) if (b.out) {                     // 뽑힌 공: 돔 바닥으로 빨려 들어갔다가 광선을 타고 아래로 내려와요
+      const q = Math.min(1, (t - b.out.t0) / b.out.dur);
+      if (q < .4) { const e = q / .4; b.x = b.out.x + (g.cx - b.out.x) * e; b.y = b.out.y + (g.floor - r - b.out.y) * e; b.scale = 1 - e * .7; b.beam = false; }
+      else if (this.style === 'gacha') { const e = (q - .4) / .6, ee = 1 - Math.pow(1 - e, 2); const bx = g.cx + g.R * .55; b.x = bx; b.y = g.hull + (g.bottom - r * 1.5 - g.hull) * ee + Math.sin(e * Math.PI * 3) * (1 - e) * -14; b.scale = .5 + ee * 1.1; b.beam = true; }
+      else { const e = (q - .4) / .6, ee = 1 - Math.pow(1 - e, 3); b.x = g.cx; b.y = g.hull + (g.bottom - r * 1.7 - g.hull) * ee; b.scale = .3 + ee * 1.3; b.beam = true; }
     }
   },
   paint(g, ctx, dpr){
+    if (this.style === 'gacha') return this.paintGacha(g, ctx, dpr);
+    if (this.style === 'hole') return this.paintHole(g, ctx, dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, g.w, g.h);
-    const r = this.r, mix = this.mixing;
-    // 출구 관
-    ctx.fillStyle = 'rgba(51,240,255,.08)'; ctx.strokeStyle = '#33f0ff'; ctx.lineWidth = 3;
-    const tw = r * 2.7; ctx.beginPath(); ctx.rect(g.cx - tw / 2, g.cy - g.R - r * 4.2, tw, r * 4.2 + 6); ctx.fill(); ctx.stroke();
-    // 통
-    const grd = ctx.createRadialGradient(g.cx - g.R * .3, g.cy - g.R * .4, g.R * .1, g.cx, g.cy, g.R);
-    grd.addColorStop(0, 'rgba(120,140,255,.18)'); grd.addColorStop(1, 'rgba(20,26,77,.55)');
-    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.shadowColor = mix ? '#ff4fd8' : '#33f0ff'; ctx.shadowBlur = mix ? 26 : 16; ctx.strokeStyle = mix ? '#ff4fd8' : '#33f0ff'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R + 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    const r = this.r, mix = this.mixing, t = performance.now(), R = g.R, cx = g.cx;
+    const neon = mix ? '#ff4fd8' : '#33f0ff';
+    const out = this.balls.find(b => b.out);
+    // 견인 광선 (당첨 공이 나올 때)
+    if (out && out.beam) {
+      const bw = R * .32, bw2 = R * .95, by = g.hull - 4;
+      const lg = ctx.createLinearGradient(0, by, 0, g.bottom);
+      lg.addColorStop(0, 'rgba(255,225,74,.75)'); lg.addColorStop(1, 'rgba(255,225,74,.05)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(cx - bw, by); ctx.lineTo(cx + bw, by); ctx.lineTo(cx + bw2, g.bottom); ctx.lineTo(cx - bw2, g.bottom); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; for (let y = by + ((t / 12) % 10); y < g.bottom; y += 10) ctx.fillRect(cx - bw - (bw2 - bw) * (y - by) / (g.bottom - by), y, 2 * (bw + (bw2 - bw) * (y - by) / (g.bottom - by)), 3);
+    }
+    // 안테나
+    const top = g.cy - R, ay = top - R * .26, blink = Math.floor(t / 300) % 2;
+    ctx.strokeStyle = neon; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, ay); ctx.stroke();
+    ctx.save(); ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = blink || mix ? 18 : 4; ctx.fillStyle = blink || mix ? '#ffe14a' : '#8a6d10';
+    ctx.fillRect(cx - 7, ay - 12, 14, 14); ctx.restore();
+    // 유리 돔 (뒤)
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, g.w, g.floor); ctx.clip();
+    const grd = ctx.createRadialGradient(cx - R * .3, g.cy - R * .4, R * .1, cx, g.cy, R);
+    grd.addColorStop(0, 'rgba(160,240,255,.22)'); grd.addColorStop(1, 'rgba(20,60,120,.45)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(cx, g.cy, R, 0, Math.PI * 2); ctx.fill();
     // 공
     for (const b of this.balls) {
-      const rr = r * (b.scale || 1);
-      ctx.save();
-      if (b.out) { ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 30; }
-      const bg = ctx.createRadialGradient(b.x - rr * .35, b.y - rr * .4, rr * .1, b.x, b.y, rr);
-      bg.addColorStop(0, '#ffffff'); bg.addColorStop(.3, b.color); bg.addColorStop(1, 'rgba(0,0,0,.45)');
-      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      if (b.ring) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(-.35); ctx.strokeStyle = 'rgba(255,240,180,.85)'; ctx.lineWidth = Math.max(2, rr * .11);   // 토성 같은 고리 (행성 공)
-        ctx.beginPath(); ctx.ellipse(0, 0, rr * 1.38, rr * .34, 0, -.15, Math.PI + .15); ctx.stroke(); ctx.restore(); }
+      if (b.beam) continue;
+      this.paintBall(ctx, b, r);
     }
-    // 유리 반사광
-    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R * .86, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+    // 유리 테두리·반사광
+    ctx.save(); ctx.shadowColor = neon; ctx.shadowBlur = mix ? 24 : 14; ctx.strokeStyle = neon; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, g.cy, R + 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(cx, g.cy, R * .84, Math.PI * 1.12, Math.PI * 1.42); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, g.cy, R * .84, Math.PI * 1.5, Math.PI * 1.58); ctx.stroke();
+    ctx.restore();
+    // 접시 몸체
+    const sy = g.floor + R * .08, srx = R * 1.55, sry = R * .3;
+    ctx.save(); ctx.shadowColor = neon; ctx.shadowBlur = mix ? 30 : 16;
+    const sg = ctx.createLinearGradient(0, sy - sry, 0, sy + sry);
+    sg.addColorStop(0, '#d9dcff'); sg.addColorStop(.45, '#7a6fd1'); sg.addColorStop(.55, '#3a2f86'); sg.addColorStop(1, '#1a1450');
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(cx, sy, srx, sry, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = neon; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(cx, sy, srx, sry, 0, 0, Math.PI * 2); ctx.stroke();
+    // 돔 받침 띠
+    ctx.fillStyle = '#2a2270'; ctx.beginPath(); ctx.ellipse(cx, g.floor, R * 1.02, R * .1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2; ctx.stroke();
+    // 아래 선체
+    ctx.fillStyle = '#1a1450'; ctx.beginPath(); ctx.ellipse(cx, g.hull - R * .1, R * .55, R * .16, 0, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.stroke();
+    // 픽셀 불빛 (돌아가며 깜빡여요 — 섞을 때 빨라져요)
+    const N = 11, spd = mix ? 60 : 220, on = Math.floor(t / spd), cols = ['#ffe14a', '#ff4fd8', '#33f0ff'];
+    for (let i = 0; i < N; i++) {
+      const a = Math.PI * (.08 + .84 * i / (N - 1)), lx = cx - Math.cos(a) * srx * .82, ly = sy + Math.sin(a) * sry * .55, lit = (i + on) % 3 === 0;
+      const sz = Math.max(6, R * .07);
+      ctx.save(); ctx.fillStyle = lit ? cols[(i + on) % cols.length] : 'rgba(255,255,255,.18)'; if (lit) { ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 14; }
+      ctx.fillRect(lx - sz / 2, ly - sz / 2, sz, sz); ctx.restore();
+    }
+    // 광선을 타고 내려오는 공
+    if (out && out.beam) this.paintBall(ctx, out, r, true);
+  },
+  /* ---- 우주 뽑기 기계(가챠): 유리 구슬통 + 네온 오락기 몸체 + 다이얼 + 배출구 ---- */
+  paintGacha(g, ctx, dpr){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, g.w, g.h);
+    const r = this.r, mix = this.mixing, t = performance.now(), R = g.R, cx = g.cx, neon = mix ? '#ff4fd8' : '#33f0ff';
+    const out = this.balls.find(b => b.out);
+    // 몸체
+    const bx = cx - R * 1.12, bw = R * 2.24, by = g.floor - 4, bh = g.h - 10 - by;
+    ctx.save(); ctx.shadowColor = '#ff4fd8'; ctx.shadowBlur = 18;
+    const cg = ctx.createLinearGradient(0, by, 0, by + bh); cg.addColorStop(0, '#3a1f8f'); cg.addColorStop(1, '#170d45');
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = '#ff4fd8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.stroke();
+    // INSERT COIN 전광판
+    const blink = Math.floor(t / (mix ? 150 : 500)) % 2;
+    ctx.fillStyle = '#05061a'; ctx.fillRect(bx + 16, by + 14, bw - 32, R * .3);
+    ctx.strokeStyle = '#33f0ff'; ctx.lineWidth = 2; ctx.strokeRect(bx + 16, by + 14, bw - 32, R * .3);
+    ctx.fillStyle = blink ? '#ffe14a' : '#8a6d10'; ctx.font = `${Math.round(R * .12)}px 'Press Start 2P', monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(mix ? 'SHAKE!!' : 'INSERT COIN', cx, by + 14 + R * .15);
+    // 다이얼(손잡이) — 섞을 때 돌아가요
+    this.dial = (this.dial || 0) + (mix ? .25 * mix : .01);
+    const dx = cx - R * .45, dy = by + R * .78, dr = R * .26;
+    ctx.save(); ctx.translate(dx, dy); ctx.rotate(this.dial);
+    ctx.fillStyle = '#ffe14a'; ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(0, 0, dr, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b8550a'; ctx.fillRect(-dr * .85, -dr * .18, dr * 1.7, dr * .36); ctx.restore();
+    // 배출구
+    const ox = cx + R * .55, oy = g.hull, ow = R * .62, oh = R * .5;
+    ctx.fillStyle = '#05061a'; ctx.beginPath(); ctx.roundRect(ox - ow / 2, oy - oh / 2, ow, oh, 10); ctx.fill();
+    ctx.strokeStyle = '#33f0ff'; ctx.lineWidth = 3; ctx.stroke();
+    // 픽셀 불빛 줄
+    const N = 9, on = Math.floor(t / (mix ? 70 : 240)), cols = ['#ffe14a', '#ff4fd8', '#33f0ff'];
+    for (let i = 0; i < N; i++) { const lx = bx + 20 + i * (bw - 40) / (N - 1), ly = by + bh - 14, lit = (i + on) % 3 === 0, sz = Math.max(6, R * .06);
+      ctx.save(); ctx.fillStyle = lit ? cols[(i + on) % 3] : 'rgba(255,255,255,.15)'; if (lit) { ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12; } ctx.fillRect(lx - sz / 2, ly - sz / 2, sz, sz); ctx.restore(); }
+    // 유리 구슬통
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, g.w, g.floor); ctx.clip();
+    const grd = ctx.createRadialGradient(cx - R * .3, g.cy - R * .4, R * .1, cx, g.cy, R);
+    grd.addColorStop(0, 'rgba(160,240,255,.2)'); grd.addColorStop(1, 'rgba(20,60,120,.4)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(cx, g.cy, R, 0, Math.PI * 2); ctx.fill();
+    for (const b of this.balls) if (!b.beam) this.paintBall(ctx, b, r);
+    ctx.save(); ctx.shadowColor = neon; ctx.shadowBlur = mix ? 24 : 14; ctx.strokeStyle = neon; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, g.cy, R + 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(cx, g.cy, R * .84, Math.PI * 1.12, Math.PI * 1.42); ctx.stroke();
+    ctx.restore();
+    // 뚜껑
+    ctx.fillStyle = '#ff4fd8'; ctx.beginPath(); ctx.roundRect(cx - R * .32, g.cy - R - 18, R * .64, 22, 8); ctx.fill();
+    if (out && out.beam) this.paintBall(ctx, out, r, true);
+  },
+  /* ---- 블랙홀 소용돌이: 공들이 원반을 따라 빙글빙글 돌다가, 하나가 중심으로 빨려 들어간 뒤 튀어나와요 ---- */
+  physHole(g){
+    const mix = this.mixing, t = performance.now(), R = g.R;
+    for (const b of this.balls) {
+      if (b.or == null) { b.or = R * (.42 + Math.random() * .5); b.ang = Math.random() * Math.PI * 2; b.sp = .6 + Math.random() * .5; }
+      if (b.out) {
+        const q = Math.min(1, (t - b.out.t0) / b.out.dur);
+        if (q < .55) { const e = q / .55; b.ang += .12 + e * .3; const o = b.out.or * (1 - e); b.x = g.cx + Math.cos(b.ang) * o; b.y = g.cy + Math.sin(b.ang) * o * .42; b.scale = 1 - e * .8; b.beam = false; }
+        else { const e = (q - .55) / .45, ee = 1 - Math.pow(1 - e, 3); b.x = g.cx; b.y = g.cy + (g.bottom - this.r * 1.7 - g.cy) * ee; b.scale = .2 + ee * 1.4; b.beam = true; }
+        continue;
+      }
+      b.ang += (.012 + mix * .05) * b.sp * (R / b.or);
+      const o = b.or * (1 + Math.sin(t / 900 + b.sp * 9) * .04 * (1 + mix * 3));
+      b.x = g.cx + Math.cos(b.ang) * o; b.y = g.cy + Math.sin(b.ang) * o * .42; b.scale = .8 + .35 * Math.sin(b.ang);   // 앞쪽(아래)은 크게, 뒤쪽은 작게
+    }
+  },
+  paintHole(g, ctx, dpr){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, g.w, g.h);
+    const r = this.r, mix = this.mixing, t = performance.now(), R = g.R, cx = g.cx, cy = g.cy;
+    const out = this.balls.find(b => b.out);
+    const spin = t / (mix ? 260 : 1400);
+    const back = this.balls.filter(b => !b.beam && Math.sin(b.ang) < 0), front = this.balls.filter(b => !b.beam && Math.sin(b.ang) >= 0);
+    // 원반 (뒤쪽)
+    const ring = (from, to) => { for (let k = 0; k < 7; k++) { const rr = R * (.35 + k * .1); ctx.strokeStyle = `hsla(${300 - k * 25},100%,${60 + k * 3}%,${.55 - k * .05})`; ctx.lineWidth = R * .05; ctx.lineDashOffset = -spin * 40 * (k + 1); ctx.setLineDash([R * .25, R * .12]); ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * .42, 0, from, to); ctx.stroke(); } ctx.setLineDash([]); };
+    ctx.save(); ctx.shadowColor = '#ff4fd8'; ctx.shadowBlur = mix ? 26 : 14; ring(Math.PI, Math.PI * 2); ctx.restore();
+    for (const b of back) this.paintBall(ctx, b, r);
+    // 블랙홀 중심
+    const hg = ctx.createRadialGradient(cx, cy, R * .05, cx, cy, R * .34);
+    hg.addColorStop(0, '#000'); hg.addColorStop(.7, '#000'); hg.addColorStop(.86, mix ? '#ff4fd8' : '#ffe14a'); hg.addColorStop(1, 'rgba(255,79,216,0)');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cx, cy, R * .34, 0, Math.PI * 2); ctx.fill();
+    // 원반 (앞쪽)
+    ctx.save(); ctx.shadowColor = '#ff4fd8'; ctx.shadowBlur = mix ? 26 : 14; ring(0, Math.PI); ctx.restore();
+    for (const b of front) this.paintBall(ctx, b, r);
+    // 튀어나오는 공 + 섬광
+    if (out && out.beam) {
+      const lg = ctx.createLinearGradient(0, cy, 0, out.y); lg.addColorStop(0, 'rgba(255,225,74,.0)'); lg.addColorStop(1, 'rgba(255,225,74,.5)');
+      ctx.fillStyle = lg; ctx.fillRect(cx - r * .6, cy, r * 1.2, out.y - cy);
+      this.paintBall(ctx, out, r, true);
+    }
+  },
+  paintBall(ctx, b, r, glow){
+    const rr = r * (b.scale || 1);
+    ctx.save();
+    if (glow || b.out) { ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 30; }
+    const bg = ctx.createRadialGradient(b.x - rr * .35, b.y - rr * .4, rr * .1, b.x, b.y, rr);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(.3, b.color); bg.addColorStop(1, 'rgba(0,0,0,.45)');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    if (b.ring) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(-.35); ctx.strokeStyle = 'rgba(255,240,180,.85)'; ctx.lineWidth = Math.max(2, rr * .11);   // 토성 같은 고리 (행성 공)
+      ctx.beginPath(); ctx.ellipse(0, 0, rr * 1.38, rr * .34, 0, -.15, Math.PI + .15); ctx.stroke(); ctx.restore(); }
   },
 
   sleep(ms){ return new Promise(r => setTimeout(r, ms)); },
   tapSum(){ return Object.values(this.d().taps || {}).reduce((a, v) => a + (Number(v) || 0), 0); },
   async draw(fast){
+    if (this.style === 'race') return this.race();
     if (this.shaking) { this.skip = true; return; }             // 두드리는 중에 한 번 더 누르면 바로 뽑기
     if (this.rolling) return;
     const pool = this.pool();
@@ -2005,7 +2374,7 @@ const RF = {
     // 2) 공(캡슐) 하나가 출구로 쏙 올라와요
     const pick = pool[this.rnd(pool.length)];
     const live = this.ballsLive || [], ball = live[this.rnd(Math.max(live.length, 1))];
-    if (ball) { this.ballsLive = live.filter(b => b !== ball); ball.color = pick.color || ball.color; ball.out = { t0:performance.now(), dur:fast ? 600 : 1000, x:ball.x, y:ball.y }; }
+    if (ball) { this.ballsLive = live.filter(b => b !== ball); ball.color = pick.color || ball.color; ball.out = { t0:performance.now(), dur:fast ? 600 : (this.style === 'hole' ? 1500 : 1000), x:ball.x, y:ball.y, or:ball.or }; }
     Snd.tone(520, .12, 'triangle', .15); Snd.tone(780, .12, 'triangle', .15, .1);
     await this.sleep(fast ? 400 : 700); this.mixing = 0; await this.sleep(fast ? 200 : 300);
     // 3) 캡슐이 덜컹덜컹 → 펑! 열리고 이름이 한 글자씩
@@ -2025,7 +2394,55 @@ const RF = {
     try { await Store.update(roomPath(`raffle/winners/${pick.id}`), { n:this.winners().length + 1, name:pick.name, char:pick.char, t:Store.now() }); }
     finally { this.balls = this.balls.filter(b => b !== ball); this.rolling = false; this.render(); }
   },
+  /* 우주 공 레이스: 다 같이 폰을 두드려 출발 에너지를 채우고 → GO! → 먼저 골인한 순서대로 당첨 (남은 인원 전부를 한 번에) */
+  async race(){
+    if (this.shaking) { this.skip = true; return; }             // 두드리는 중에 한 번 더 누르면 바로 출발
+    if (MR.started && MR.running && this.rolling) { MR.fast = !MR.fast; $('#rfDraw').innerHTML = (MR.fast ? '보통 속도' : '빨리 감기') + ico('next'); return; }
+    if (this.rolling) return;
+    const pool = this.pool(), base = this.winners().length, need = Math.min(this.count() - base, pool.length);
+    if (need <= 0) return toast(pool.length ? `${this.count()}명을 모두 뽑았어요` : '더 뽑을 학생이 없어요');
+    this.rolling = true; this.skip = false; this.render(); Snd.c();
+    if (MR.started || MR.key !== pool.map(p => p.id).sort().join(',')) MR.setup(pool);
+    MR.need = need; MR.onFinish = null;
+    const box = $('#rfCharge'); box.hidden = false;
+    box.innerHTML = `<div class="rf-st">📱 다 같이 폰을 두드려요!</div><div class="rf-gauge"><i id="rfG"></i><b>POWER</b></div><div class="rf-gn"><span id="rfGn">0</span> TAP</div>`;
+    $('#rfDraw').disabled = false; $('#rfDraw').innerHTML = `바로 출발${ico('next')}`;
+    this.shaking = true;
+    await Store.update(roomPath('raffle'), { shake:Date.now(), taps:null, race:null });
+    const t0 = performance.now(), target = Math.max(40, playersList().length * 7);
+    let p = 0, lastBeep = 0;
+    while (p < 1 && !this.skip && this.isOpen) {
+      const taps = this.tapSum(), el = performance.now() - t0;
+      p = Math.min(1, taps / target + el / 5000);                // 아무도 안 눌러도 5초면 차요
+      MR.shake = .2 + p;
+      const g = $('#rfG'); if (g) g.style.width = (p * 100).toFixed(1) + '%';
+      const n = $('#rfGn'); if (n) n.textContent = taps;
+      if (el - lastBeep > 260 - p * 180) { lastBeep = el; Snd.tone(300 + p * 900 + Math.random() * 120, .04, 'square', .06); }
+      await this.sleep(70);
+    }
+    this.shaking = false; MR.shake = 0; box.hidden = true;
+    if (!this.isOpen) { this.rolling = false; return; }
+    MR.onFinish = b => {
+      if (b.fin > need) return;
+      Store.update(roomPath(`raffle/winners/${b.id}`), { n:base + b.fin, name:b.name, char:b.char, t:Store.now() });
+      MR.banner(`#${base + b.fin} GOAL!`, `${b.char} ${b.name}`, b.fin === 1 ? '#ffe14a' : '#33f0ff');
+      Snd.tone(660 + b.fin * 60, .12, 'triangle', .16); Snd.tone(990 + b.fin * 60, .16, 'triangle', .14, .09); if (b.fin === 1) Snd.ding();
+      const c = $('#rfCan')?.getBoundingClientRect(); if (c) FX.confetti?.(c.left + c.width / 2, c.top + c.height * .35, b.fin === 1 ? 50 : 22);
+    };
+    MR.go(); Snd.start();
+    Store.update(roomPath('raffle'), { shake:null, taps:null, race:Date.now() });
+    $('#rfDraw').innerHTML = `빨리 감기${ico('next')}`;
+    while (MR.order < need && this.isOpen) await this.sleep(100);
+    MR.endT = MR.t;
+    await this.sleep(1200);
+    MR.running = false; MR.fast = false;
+    if (this.isOpen) { MR.banner('FINISH!', `${this.prize()} ${need}명 당첨!`, '#ffe14a'); Snd.fanfare?.(); }
+    Store.update(roomPath('raffle'), { race:null });
+    if ($('#rfDraw')) $('#rfDraw').innerHTML = `레이스 시작${ico('next')}`;
+    this.rolling = false; this.render();
+  },
   async drawAll(){
+    if (this.style === 'race') return this.race();
     if (this.rolling) return;
     const left = Math.min(this.count() - this.winners().length, this.pool().length);
     if (left <= 0) return;
@@ -2036,6 +2453,7 @@ const RF = {
     if (this.rolling || !this.winners().length) return;
     if (!confirm('당첨 결과를 지우고 처음부터 다시 뽑을까요?\n(학생 휴대폰의 당첨 표시도 사라져요)')) return;
     await Store.update(roomPath('raffle'), { winners:null });
+    if (this.style === 'race') { MR.setup(this.pool()); return; }
     this.idleSlot();
   },
 };
@@ -2306,7 +2724,7 @@ function renderPlayer(){
   // 현장 추첨: 대기실·최종 결과 때만 휴대폰에 표시 (문제 푸는 중에는 방해하지 않음)
   const rf = P.raffle || {}, myWin = rf.winners?.[P.pid], rfPrize = rf.prize || '커피쿠폰';
   if (myWin && (ph === 'lobby' || ph === 'end')) return setView('rafwin|' + myWin.n, () => `<div class="player gold-bg" style="min-height:100dvh">${pTop()}<div class="pcenter"><div class="rfbig">🎉</div><h2>당첨!</h2><div class="rfprize">${esc(rfPrize)}</div><p>축하해요! 진행자에게<br>이 화면을 보여 주세요.</p><span class="chip">${myWin.n}번째 당첨 · ${esc(P.me.char)} ${esc(P.me.name)}</span></div></div>`, true);
-  if (rf.open && rf.shake && (ph === 'lobby' || ph === 'end')) return setView('rafshake|' + rf.shake, () => `${pTop()}<div class="pcenter"><h2>다 같이 마구 두드려요!</h2><p>많이 누를수록 추첨 통이 세게 돌아요</p><button class="rf-tap" id="rfTap">TAP!<small><span id="rfTapN">0</span>번</small></button></div>`, false, () => {
+  if (rf.open && rf.shake && (ph === 'lobby' || ph === 'end')) return setView('rafshake|' + rf.shake, () => `${pTop()}<div class="pcenter"><h2>다 같이 마구 두드려요!</h2><p>${rf.style === 'race' ? '많이 누를수록 출발 에너지가 빨리 차요' : '많이 누를수록 추첨 통이 세게 돌아요'}</p><button class="rf-tap" id="rfTap">TAP!<small><span id="rfTapN">0</span>번</small></button></div>`, false, () => {
     // 내 두드린 횟수를 0.4초마다 한 번씩만 보내요 (서버에 무리가 가지 않게)
     let n = 0, sent = 0; const id = rf.shake;
     const push = () => { if (n !== sent && P.raffle?.shake === id) { sent = n; Store.set(`rooms/${P.room}/raffle/taps/${P.pid}`, n); } };
@@ -2314,6 +2732,7 @@ function renderPlayer(){
     const tap = e => { e.preventDefault(); n++; $('#rfTapN').textContent = n; const b = $('#rfTap'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); try { navigator.vibrate?.(15); } catch (er) {} };
     $('#rfTap').addEventListener('pointerdown', tap);
   });
+  if (rf.open && rf.race && (ph === 'lobby' || ph === 'end')) return setView('rafrace|' + rf.race, () => `${pTop()}<div class="pcenter"><div class="rf-px">RACE!</div><h2>스크린에서 내 공을 찾아요!</h2><div class="rf-myball" style="--bc:${esc(c || '#ffe14a')}">${esc(P.me.char || '🎁')}</div><p><b>${esc(P.me.name || '')}</b><br>먼저 골인하면 당첨!<br>당첨되면 이 화면이 바뀌어요.</p></div>`);
   if (rf.open && (ph === 'lobby' || ph === 'end')) return setView('rafwait', () => `${pTop()}<div class="pcenter"><div class="bige">🎁</div><h2>${esc(rfPrize)} 추첨 중!</h2><p>스크린을 봐 주세요.<br>당첨되면 이 화면이 바뀌어요.</p></div>`);
   if (ph === 'end') {
     const win = elim && !out;
