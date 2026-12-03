@@ -1794,7 +1794,7 @@ const RF = {
   },
   close(){
     if (this.rolling) return;
-    this.isOpen = false; cancelAnimationFrame(this.raf); this.raf = 0; this.balls = []; $('#rafov')?.remove();
+    this.isOpen = false; cancelAnimationFrame(this.raf); this.raf = 0; this.balls = []; this.ballsLive = []; $("#rafov")?.remove();
     Store.update(roomPath('raffle'), { open:false });
   },
   build(){
@@ -1822,7 +1822,7 @@ const RF = {
     $('#rfReset').onclick = () => this.reset();
     $('#rfPrizeIn').onchange = e => Store.update(roomPath('raffle'), { prize:e.target.value.trim() || '커피쿠폰' });
     $('#rfCount').onchange = e => Store.update(roomPath('raffle'), { count:Math.max(1, Math.min(200, Number(e.target.value) || 10)) });
-    this.balls = []; this.syncBalls(); this.loop();
+    this.balls = []; this.ballsLive = []; this.syncBalls(); this.loop();
     return ov;
   },
   idleSlot(txt){ const s = $('#rfSlot'); if (!s) return; s.className = 'rf-slot idle'; s.innerHTML = `<div class="rf-ball big q">?</div><div class="n">${txt || '누가 뽑힐까요?'}</div>`; },
@@ -1850,16 +1850,20 @@ const RF = {
   },
 
   /* ---- 로또 추첨기: 투명한 통 안에서 학생 공(캐릭터·색)이 굴러다녀요 ---- */
-  geo(){ const c = $('#rfCan'); if (!c) return null; const w = c.clientWidth, h = c.clientHeight; return { c, w, h, cx:w / 2, cy:h * .56, R:Math.min(w, h * .88) * .44 }; },
+  geo(){ const c = $('#rfCan'); if (!c) return null; const w = c.clientWidth, h = c.clientHeight; const R = Math.min(w * .45, (h - 14) / 2.95); return { c, w, h, cx:w / 2, cy:h - R - 8, R }; /* 위쪽 출구 관까지 캔버스 안에 들어오게 */ },
+  // 통 안의 공은 장식이에요: 학생 수와 상관없이 크고 적게(최대 16개), 그림 없이 단색으로 보여 줘요 (빽빽하면 보기 불편해서)
+  BALL_COLORS:['#ffe14a','#33f0ff','#ff4fd8','#5dff8a','#ff9a1a','#a78bfa','#ff4d6d','#ffffff'],
   syncBalls(){
     const g = this.geo(); if (!g) return;
-    const pool = this.pool(), ids = new Set(pool.map(p => p.id));
-    this.balls = this.balls.filter(b => b.out || ids.has(b.id));
-    const have = new Set(this.balls.map(b => b.id));
-    const n = Math.max(pool.length, 1);
-    this.r = Math.max(9, Math.min(30, g.R * Math.sqrt(.42 / n)));
-    pool.forEach(p => { if (!have.has(p.id)) { const a = Math.random() * Math.PI * 2, d = Math.random() * (g.R - this.r) * .8;
-      this.balls.push({ id:p.id, p, x:g.cx + Math.cos(a) * d, y:g.cy + Math.sin(a) * d, vx:(Math.random() - .5) * 2, vy:(Math.random() - .5) * 2 }); } else this.balls.find(b => b.id === p.id).p = p; });
+    const want = Math.min(this.pool().length, 16);
+    this.balls = this.balls.filter(b => b.out);
+    const cur = this.ballsLive || [];
+    while (cur.length > want) cur.pop();
+    this.r = g.R * (want > 10 ? .17 : .2);
+    while (cur.length < want) { const i = cur.length, a = Math.random() * Math.PI * 2, d = Math.random() * (g.R - this.r) * .7;
+      cur.push({ id:'b' + i + '_' + Math.random(), color:this.BALL_COLORS[(this.seq = (this.seq || 0) + 1) % this.BALL_COLORS.length], x:g.cx + Math.cos(a) * d, y:g.cy + Math.sin(a) * d, vx:(Math.random() - .5) * 2, vy:(Math.random() - .5) * 2 }); }
+    this.ballsLive = cur;
+    this.balls = [...cur, ...this.balls];
   },
   loop(){
     const step = () => {
@@ -1916,17 +1920,14 @@ const RF = {
     ctx.save(); ctx.shadowColor = mix ? '#ff4fd8' : '#33f0ff'; ctx.shadowBlur = mix ? 26 : 16; ctx.strokeStyle = mix ? '#ff4fd8' : '#33f0ff'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R + 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     // 공
-    const fs = r * 1.15;
     for (const b of this.balls) {
       const rr = r * (b.scale || 1);
       ctx.save();
       if (b.out) { ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 30; }
       const bg = ctx.createRadialGradient(b.x - rr * .35, b.y - rr * .4, rr * .1, b.x, b.y, rr);
-      bg.addColorStop(0, '#ffffff'); bg.addColorStop(.35, b.p.color || '#ffe14a'); bg.addColorStop(1, 'rgba(0,0,0,.35)');
+      bg.addColorStop(0, '#ffffff'); bg.addColorStop(.3, b.color); bg.addColorStop(1, 'rgba(0,0,0,.45)');
       ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
-      ctx.font = `${fs * (b.scale || 1)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(b.p.char || '🎁', b.x, b.y + rr * .06);
     }
     // 유리 반사광
     ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R * .86, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
@@ -1945,8 +1946,8 @@ const RF = {
     while (performance.now() - t0 < mixMs) { Snd.tone(900 + Math.random() * 900, .03, 'square', .05); await new Promise(r => setTimeout(r, 55 + Math.random() * 60)); }
     // 2) 공 하나가 출구로 쏙 올라와요
     const pick = pool[this.rnd(pool.length)];
-    const ball = this.balls.find(b => b.id === pick.id);
-    if (ball) { ball.out = { t0:performance.now(), dur:fast ? 600 : 1100, x:ball.x, y:ball.y }; }
+    const live = this.ballsLive || [], ball = live[this.rnd(Math.max(live.length, 1))];
+    if (ball) { this.ballsLive = live.filter(b => b !== ball); ball.color = pick.color || ball.color; ball.out = { t0:performance.now(), dur:fast ? 600 : 1100, x:ball.x, y:ball.y }; }
     Snd.tone(520, .12, 'triangle', .15); Snd.tone(780, .12, 'triangle', .15, .1);
     await new Promise(r => setTimeout(r, fast ? 400 : 700));
     this.mixing = 0;
