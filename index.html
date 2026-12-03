@@ -1831,17 +1831,24 @@ const MR = {
     this.top = -460; this.gateY = 300; this.goalY = 6520; this.L = 6680;
     s(60, this.top, 60, this.L); s(940, this.top, 940, this.L); s(60, this.top, 940, this.top);
     s(60, this.gateY, 940, this.gateY, { gate:true });
+    const kick = (y, d) => { s(60, y - 60, 60 + d, y); s(60 + d, y, 60, y + 60); s(940, y - 60, 940 - d, y); s(940 - d, y, 940, y + 60); }; // 벽에 붙은 공을 가운데로 밀어 주는 혹
+    const fun = (y, h) => { s(60, y, 400, y + h); s(940, y, 600, y + h); };                 // 가운데로 모으는 깔때기
     s(60, 340, 390, 580); s(940, 340, 610, 580);                                            // 출발 깔때기
-    [[250,730,48],[500,850,60],[750,730,48],[168,1000,34],[385,1070,52],[615,1070,52],[832,1000,34],[260,1290,46],[500,1330,28],[740,1290,46]]
+    [[250,730,48],[500,850,60],[750,730,48],[200,1010,34],[385,1070,52],[615,1070,52],[800,1010,34],[260,1290,46],[500,1330,28],[740,1290,46]]
       .forEach(([x, y, r], i) => P.push({ x, y, r, ring:r >= 46, c:i }));                    // 소행성 지대
+    kick(880, 100); kick(1170, 110);
     s(60,1440,690,1600); s(940,1720,310,1880); s(60,2000,690,2160); s(940,2280,310,2440);  // 지그재그 미끄럼틀
-    Ro.push({ x:330, y:2690, len:300, w:1.7, a:0 }, { x:670, y:2690, len:300, w:-1.7, a:Math.PI / 2 }, { x:500, y:2990, len:380, w:1.25, a:.4 }); // 위성 풍차
-    [[150,2880,30],[850,2880,30],[250,3180,40],[750,3180,40]].forEach(([x, y, r], i) => P.push({ x, y, r, c:i + 3 }));
+    fun(2490, 90);
+    Ro.push({ x:500, y:2720, len:300, w:1.8, a:0 }, { x:270, y:2950, len:360, w:-1.5, a:Math.PI / 2 }, { x:730, y:2950, len:360, w:1.5, a:0 }, { x:500, y:3180, len:320, w:-1.9, a:.4 }); // 위성 풍차
     for (let i = 0; i < 5; i++) { const y = 3380 + i * 140; (i % 2 ? [275,485,695] : [170,380,590,800]).forEach(x => P.push({ x, y, r:20, star:true })); } // 별 핀
-    s(60,4120,420,4460); s(940,4120,580,4460);                                              // 웜홀 깔때기
-    Ro.push({ x:500, y:4660, len:240, w:2.3, a:0 });
+    kick(3520, 120); kick(3800, 120);
+    fun(4120, 340);                                                                          // 웜홀 깔때기
+    P.push({ x:500, y:4530, r:30, c:5 });
+    Ro.push({ x:500, y:4680, len:320, w:2.3, a:0 });
     s(60,4840,690,4990); s(940,5110,310,5260); s(60,5380,690,5530); s(940,5650,310,5800);  // 혜성 미끄럼틀
-    [[300,5980,46],[700,5980,46],[500,6150,56],[190,6310,32],[810,6310,32],[500,6380,24]].forEach(([x, y, r], i) => P.push({ x, y, r, ring:r >= 46, c:i + 2 })); // 행성 관문
+    fun(5840, 90);
+    [[500,6010,40],[330,6150,46],[670,6150,46],[500,6300,40]].forEach(([x, y, r], i) => P.push({ x, y, r, ring:r >= 46, c:i + 2 })); // 행성 관문
+    kick(6250, 110);
     this.walls = W; this.pegs = P; this.rotors = Ro;
     this.zones = [[620,'ASTEROID BELT'],[1400,'ZIGZAG SLIDE'],[2540,'SATELLITE MILL'],[3300,'STAR FIELD'],[4060,'WORMHOLE'],[4780,'COMET SLIDE'],[5900,'PLANET GATE']];
   },
@@ -1978,7 +1985,7 @@ const MR = {
       ctx.font = `${R * 1.25}px sans-serif`; ctx.fillText(b.char, b.x, b.y + 1);
     }
     ctx.textAlign = 'left'; ctx.font = `${Math.round(19 / Math.max(s, .6))}px ${FUN}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineJoin = 'round';
-    if (this.started) for (const b of live) { if (b.y < cy - 40 || b.y > cy + vh + 40) continue; ctx.strokeText(b.name, b.x + R + 5, b.y); ctx.fillStyle = b.color; ctx.fillText(b.name, b.x + R + 5, b.y); }
+    for (const b of live) { if (b.y < cy - 40 || b.y > cy + vh + 40) continue; ctx.strokeText(b.name, b.x + R + 5, b.y); ctx.fillStyle = b.color; ctx.fillText(b.name, b.x + R + 5, b.y); }
     if (lead) { ctx.textAlign = 'center'; ctx.font = `${R * 1.4}px sans-serif`; ctx.fillText('👑', lead.x, lead.y - R * 1.9); }
     ctx.restore(); ctx.textBaseline = 'alphabetic';
     // 왼쪽 미니맵
