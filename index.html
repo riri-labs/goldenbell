@@ -946,7 +946,7 @@ body:has(#endov:not([style*="none"])) #app{opacity:0;pointer-events:none}
   background:radial-gradient(60% 50% at 50% 35%,rgba(255,79,216,.16),transparent 70%);overflow:auto}
 body.rf-on #app,body.rf-on .endov{visibility:hidden}   /* 추첨 중에는 뒤 화면을 숨기고, 흐르는 별 배경(#stageBg)만 보여요 */
 .rf-drum{position:relative}
-.rf-dlab{position:absolute;left:0;right:0;top:2px;text-align:center;font-family:var(--pix);font-size:13px;color:var(--cy);text-shadow:0 0 8px var(--cy);letter-spacing:3px}
+.rf-dlab{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-family:var(--pix);font-size:13px;color:var(--cy);text-shadow:0 0 8px var(--cy);letter-spacing:3px}
 .rf-px{font-family:var(--pix);font-size:clamp(14px,2vh,20px);letter-spacing:3px;color:var(--cy);text-shadow:0 0 10px var(--cy)}
 .rf-slot.idle .rf-px{animation:spBlink 1s steps(1) infinite}
 .rf-slot.win .rf-px{color:var(--yl);text-shadow:0 0 12px var(--yl),3px 3px 0 #b8550a;font-size:clamp(20px,3vh,30px);animation:spBlink .5s steps(1) 6}
@@ -1830,7 +1830,7 @@ const RF = {
     const ov = el(`<div class="rafov" id="rafov">
       <div class="rf-head"><div class="rf-tag">LUCKY DRAW</div><h2><span id="rfPrize"></span> 추첨</h2><p id="rfInfo"></p></div>
       <div class="rf-stage">
-        <div class="rf-drum"><canvas id="rfCan"></canvas><div class="rf-dlab">GALAXY DRAW</div></div>
+        <div class="rf-drum"><canvas id="rfCan"></canvas><div class="rf-dlab">UFO LUCKY DRAW</div></div>
         <div class="rf-slot idle" id="rfSlot"></div>
       </div>
       <div class="rf-grid" id="rfGrid"></div>
@@ -1879,7 +1879,10 @@ const RF = {
   },
 
   /* ---- 로또 추첨기: 투명한 통 안에서 학생 공(캐릭터·색)이 굴러다녀요 ---- */
-  geo(){ const c = $('#rfCan'); if (!c) return null; const w = c.clientWidth, h = c.clientHeight; const R = Math.min(w * .45, (h - 14) / 2.95); return { c, w, h, cx:w / 2, cy:h - R - 8, R }; /* 위쪽 출구 관까지 캔버스 안에 들어오게 */ },
+  /* UFO 추첨기: 위는 유리 돔(공이 도는 곳), 가운데는 접시 몸체(불빛), 아래로 견인 광선이 나와 당첨 공을 내려보내요 */
+  geo(){ const c = $('#rfCan'); if (!c) return null; const w = c.clientWidth, h = c.clientHeight;
+    const R = Math.min(w / 3.2, (h - 16) / 3.45), cy = R * .3 + R + 6, floor = cy + R * .62;
+    return { c, w, h, cx:w / 2, cy, R, floor, hull:floor + R * .42, bottom:h - 6 }; },
   // 통 안의 공은 장식이에요: 학생 수와 상관없이 크고 적게(최대 16개), 그림 없이 단색으로 보여 줘요 (빽빽하면 보기 불편해서)
   BALL_COLORS:['#ffe14a','#33f0ff','#ff4fd8','#5dff8a','#ff9a1a','#a78bfa','#ff4d6d','#ffffff'],
   syncBalls(){
@@ -1888,7 +1891,7 @@ const RF = {
     this.balls = this.balls.filter(b => b.out);
     const cur = this.ballsLive || [];
     while (cur.length > want) cur.pop();
-    this.r = g.R * (want > 10 ? .17 : .2);
+    this.r = g.R * (want > 10 ? .16 : .19);
     while (cur.length < want) { const i = cur.length, a = Math.random() * Math.PI * 2, d = Math.random() * (g.R - this.r) * .7;
       cur.push({ ring:(this.seq || 0) % 4 === 1, id:'b' + i + '_' + Math.random(), color:this.BALL_COLORS[(this.seq = (this.seq || 0) + 1) % this.BALL_COLORS.length], x:g.cx + Math.cos(a) * d, y:g.cy + Math.sin(a) * d, vx:(Math.random() - .5) * 2, vy:(Math.random() - .5) * 2 }); }
     this.ballsLive = cur;
@@ -1921,6 +1924,7 @@ const RF = {
       b.x += b.vx; b.y += b.vy;
       const dx = b.x - g.cx, dy = b.y - g.cy, d = Math.hypot(dx, dy) || 1, lim = g.R - r;
       if (d > lim) { const nx = dx / d, ny = dy / d; b.x = g.cx + nx * lim; b.y = g.cy + ny * lim; const vn = b.vx * nx + b.vy * ny; if (vn > 0) { b.vx -= 1.75 * vn * nx; b.vy -= 1.75 * vn * ny; } }
+      if (b.y > g.floor - r) { b.y = g.floor - r; if (b.vy > 0) b.vy *= -.55; }   // 돔 바닥(접시 윗면)
     }
     for (let it = 0; it < 2; it++) for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
       const a = B[i], b = B[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, m = 2 * r;
@@ -1931,38 +1935,80 @@ const RF = {
       if (rv < 0) { const k = rv * .9; a.vx += k * nx; a.vy += k * ny; b.vx -= k * nx; b.vy -= k * ny; }
     }
     const t = performance.now();
-    for (const b of this.balls) if (b.out) {                     // 뽑힌 공: 통 위 출구로 쏙 올라가요
-      const q = Math.min(1, (t - b.out.t0) / b.out.dur), e = q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
-      const ty = g.cy - g.R - r * 2.6;
-      b.x = b.out.x + (g.cx - b.out.x) * e; b.y = b.out.y + (ty - b.out.y) * e; b.scale = 1 + e * .6;
+    for (const b of this.balls) if (b.out) {                     // 뽑힌 공: 돔 바닥으로 빨려 들어갔다가 광선을 타고 아래로 내려와요
+      const q = Math.min(1, (t - b.out.t0) / b.out.dur);
+      if (q < .4) { const e = q / .4; b.x = b.out.x + (g.cx - b.out.x) * e; b.y = b.out.y + (g.floor - r - b.out.y) * e; b.scale = 1 - e * .7; b.beam = false; }
+      else { const e = (q - .4) / .6, ee = 1 - Math.pow(1 - e, 3); b.x = g.cx; b.y = g.hull + (g.bottom - r * 1.7 - g.hull) * ee; b.scale = .3 + ee * 1.3; b.beam = true; }
     }
   },
   paint(g, ctx, dpr){
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, g.w, g.h);
-    const r = this.r, mix = this.mixing;
-    // 출구 관
-    ctx.fillStyle = 'rgba(51,240,255,.08)'; ctx.strokeStyle = '#33f0ff'; ctx.lineWidth = 3;
-    const tw = r * 2.7; ctx.beginPath(); ctx.rect(g.cx - tw / 2, g.cy - g.R - r * 4.2, tw, r * 4.2 + 6); ctx.fill(); ctx.stroke();
-    // 통
-    const grd = ctx.createRadialGradient(g.cx - g.R * .3, g.cy - g.R * .4, g.R * .1, g.cx, g.cy, g.R);
-    grd.addColorStop(0, 'rgba(120,140,255,.18)'); grd.addColorStop(1, 'rgba(20,26,77,.55)');
-    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.shadowColor = mix ? '#ff4fd8' : '#33f0ff'; ctx.shadowBlur = mix ? 26 : 16; ctx.strokeStyle = mix ? '#ff4fd8' : '#33f0ff'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R + 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    const r = this.r, mix = this.mixing, t = performance.now(), R = g.R, cx = g.cx;
+    const neon = mix ? '#ff4fd8' : '#33f0ff';
+    const out = this.balls.find(b => b.out);
+    // 견인 광선 (당첨 공이 나올 때)
+    if (out && out.beam) {
+      const bw = R * .32, bw2 = R * .95, by = g.hull - 4;
+      const lg = ctx.createLinearGradient(0, by, 0, g.bottom);
+      lg.addColorStop(0, 'rgba(255,225,74,.75)'); lg.addColorStop(1, 'rgba(255,225,74,.05)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(cx - bw, by); ctx.lineTo(cx + bw, by); ctx.lineTo(cx + bw2, g.bottom); ctx.lineTo(cx - bw2, g.bottom); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; for (let y = by + ((t / 12) % 10); y < g.bottom; y += 10) ctx.fillRect(cx - bw - (bw2 - bw) * (y - by) / (g.bottom - by), y, 2 * (bw + (bw2 - bw) * (y - by) / (g.bottom - by)), 3);
+    }
+    // 안테나
+    const top = g.cy - R, ay = top - R * .26, blink = Math.floor(t / 300) % 2;
+    ctx.strokeStyle = neon; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, ay); ctx.stroke();
+    ctx.save(); ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = blink || mix ? 18 : 4; ctx.fillStyle = blink || mix ? '#ffe14a' : '#8a6d10';
+    ctx.fillRect(cx - 7, ay - 12, 14, 14); ctx.restore();
+    // 유리 돔 (뒤)
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, g.w, g.floor); ctx.clip();
+    const grd = ctx.createRadialGradient(cx - R * .3, g.cy - R * .4, R * .1, cx, g.cy, R);
+    grd.addColorStop(0, 'rgba(160,240,255,.22)'); grd.addColorStop(1, 'rgba(20,60,120,.45)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(cx, g.cy, R, 0, Math.PI * 2); ctx.fill();
     // 공
     for (const b of this.balls) {
-      const rr = r * (b.scale || 1);
-      ctx.save();
-      if (b.out) { ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 30; }
-      const bg = ctx.createRadialGradient(b.x - rr * .35, b.y - rr * .4, rr * .1, b.x, b.y, rr);
-      bg.addColorStop(0, '#ffffff'); bg.addColorStop(.3, b.color); bg.addColorStop(1, 'rgba(0,0,0,.45)');
-      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      if (b.ring) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(-.35); ctx.strokeStyle = 'rgba(255,240,180,.85)'; ctx.lineWidth = Math.max(2, rr * .11);   // 토성 같은 고리 (행성 공)
-        ctx.beginPath(); ctx.ellipse(0, 0, rr * 1.38, rr * .34, 0, -.15, Math.PI + .15); ctx.stroke(); ctx.restore(); }
+      if (b.beam) continue;
+      this.paintBall(ctx, b, r);
     }
-    // 유리 반사광
-    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R * .86, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+    // 유리 테두리·반사광
+    ctx.save(); ctx.shadowColor = neon; ctx.shadowBlur = mix ? 24 : 14; ctx.strokeStyle = neon; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, g.cy, R + 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(cx, g.cy, R * .84, Math.PI * 1.12, Math.PI * 1.42); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, g.cy, R * .84, Math.PI * 1.5, Math.PI * 1.58); ctx.stroke();
+    ctx.restore();
+    // 접시 몸체
+    const sy = g.floor + R * .08, srx = R * 1.55, sry = R * .3;
+    ctx.save(); ctx.shadowColor = neon; ctx.shadowBlur = mix ? 30 : 16;
+    const sg = ctx.createLinearGradient(0, sy - sry, 0, sy + sry);
+    sg.addColorStop(0, '#d9dcff'); sg.addColorStop(.45, '#7a6fd1'); sg.addColorStop(.55, '#3a2f86'); sg.addColorStop(1, '#1a1450');
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(cx, sy, srx, sry, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = neon; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(cx, sy, srx, sry, 0, 0, Math.PI * 2); ctx.stroke();
+    // 돔 받침 띠
+    ctx.fillStyle = '#2a2270'; ctx.beginPath(); ctx.ellipse(cx, g.floor, R * 1.02, R * .1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2; ctx.stroke();
+    // 아래 선체
+    ctx.fillStyle = '#1a1450'; ctx.beginPath(); ctx.ellipse(cx, g.hull - R * .1, R * .55, R * .16, 0, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.stroke();
+    // 픽셀 불빛 (돌아가며 깜빡여요 — 섞을 때 빨라져요)
+    const N = 11, spd = mix ? 60 : 220, on = Math.floor(t / spd), cols = ['#ffe14a', '#ff4fd8', '#33f0ff'];
+    for (let i = 0; i < N; i++) {
+      const a = Math.PI * (.08 + .84 * i / (N - 1)), lx = cx - Math.cos(a) * srx * .82, ly = sy + Math.sin(a) * sry * .55, lit = (i + on) % 3 === 0;
+      const sz = Math.max(6, R * .07);
+      ctx.save(); ctx.fillStyle = lit ? cols[(i + on) % cols.length] : 'rgba(255,255,255,.18)'; if (lit) { ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 14; }
+      ctx.fillRect(lx - sz / 2, ly - sz / 2, sz, sz); ctx.restore();
+    }
+    // 광선을 타고 내려오는 공
+    if (out && out.beam) this.paintBall(ctx, out, r, true);
+  },
+  paintBall(ctx, b, r, glow){
+    const rr = r * (b.scale || 1);
+    ctx.save();
+    if (glow || b.out) { ctx.shadowColor = '#ffe14a'; ctx.shadowBlur = 30; }
+    const bg = ctx.createRadialGradient(b.x - rr * .35, b.y - rr * .4, rr * .1, b.x, b.y, rr);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(.3, b.color); bg.addColorStop(1, 'rgba(0,0,0,.45)');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    if (b.ring) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(-.35); ctx.strokeStyle = 'rgba(255,240,180,.85)'; ctx.lineWidth = Math.max(2, rr * .11);   // 토성 같은 고리 (행성 공)
+      ctx.beginPath(); ctx.ellipse(0, 0, rr * 1.38, rr * .34, 0, -.15, Math.PI + .15); ctx.stroke(); ctx.restore(); }
   },
 
   sleep(ms){ return new Promise(r => setTimeout(r, ms)); },
