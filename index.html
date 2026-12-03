@@ -1986,7 +1986,7 @@ const RF = {
       let p = 0, lastBeep = 0;
       while (p < 1 && !this.skip && this.isOpen) {
         const taps = this.tapSum(), el = performance.now() - t0;
-        p = Math.min(1, taps / target + el / 15000);             // 아무도 안 눌러도 15초면 차요
+        p = Math.min(1, taps / target + el / 5000);              // 아무도 안 눌러도 5초면 차요 (Ri 요청 2026-12-03)
         this.mixing = .25 + p;
         const g = $('#rfG'); if (g) g.style.width = (p * 100).toFixed(1) + '%';
         const n = $('#rfGn'); if (n) n.textContent = taps;
