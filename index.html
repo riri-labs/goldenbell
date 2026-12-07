@@ -1708,7 +1708,7 @@ function tileClick(pid){
 function renderCtrl(st){
   const ph = st.phase, elim = isElim();
   const last = st.q >= st.total - 1;
-  const labels = { lobby:'게임 시작', question:'답안 마감', locked:'보드 공개', revealed:'정답 발표', judged: last ? (isPractice() ? '연습 끝' : '최종 결과') : '다음 문제', end: isPractice() ? '1탄 준비' : '새 게임' };
+  const labels = { lobby:'게임 시작', question:'답안 마감', locked:'보드 공개', revealed:'정답 발표', judged: last ? (isPractice() ? '연습 끝' : '최종 결과') : '다음 문제', end: nextStageLabel() };
   $('#bMain').innerHTML = esc(ph === 'tuai' ? TU.mainLabel(st) : (labels[ph] || '진행')) + ico('next');
   const tu = ph === 'tuai';
   $('#bTuai').classList.toggle('hidden', ph !== 'lobby');
@@ -1740,7 +1740,7 @@ function mainAction(){
     case 'locked': return Store.update(roomPath('state'), { phase:'revealed' });
     case 'revealed': return announce();
     case 'judged': return applyAndNext();
-    case 'end': return isPractice() ? finishPractice() : newGame();
+    case 'end': return goNextStage();
     case 'tuai': return TU.next();
   }
 }
@@ -2491,21 +2491,27 @@ const RF = {
   },
 };
 
-// 연습퀴즈를 마치면: 참여자는 그대로, 생존·점수만 초기화하고 1탄을 골라 대기실로 (QR 다시 안 찍어도 됨)
-async function finishPractice(){
-  if (!confirm('연습퀴즈를 마치고 대기실로 돌아갈까요?\n참여자는 그대로 두고 점수를 초기화한 뒤 1탄을 준비해요.\n(학생들은 QR을 다시 찍지 않아도 돼요)')) return;
+// 한 방(QR 한 번)으로 끝까지: 연습 → 1탄 → 2탄 → TUAI 스피드 퀴즈 → 추첨 (Ri 요청 2026-12-07)
+// 최종 결과 화면의 노란 버튼·스페이스·→ 는 '새 게임(새 QR)'이 아니라 같은 방에서 다음 순서로 넘어가요.
+function nextStage(){ const n = H.cfg.setNo; return n === 0 ? 3 : n === 3 ? 4 : 'tuai'; }
+function nextStageLabel(){ const x = nextStage(); return x === 'tuai' ? 'TUAI 코너로' : `${SETS[x].name} 준비`; }
+function goNextStage(){ const x = nextStage(); return x === 'tuai' ? TU.start() : prepSet(x); }
+// 참여자는 그대로, 생존·점수만 초기화하고 다음 세트를 골라 대기실로 (QR 다시 안 찍어도 됨)
+async function prepSet(n){
+  if (!confirm(`${SETS[n].name}을(를) 준비할까요?\n참여자는 그대로 두고 생존·점수만 초기화해요.\n(학생들은 QR을 다시 찍지 않아도 돼요)`)) return;
   const upd = {};
   playersList().forEach(p => { upd[`players/${p.id}/alive`] = true; upd[`players/${p.id}/score`] = 0; upd[`players/${p.id}/outAt`] = null; upd[`players/${p.id}/lastQ`] = null; upd[`players/${p.id}/lastCorrect`] = null; });
   upd.answers = null; upd.results = null;
   await Store.update(roomPath(), upd);
-  H.cfg.setNo = 3; H.cfg.questions.length = 0; H.cfg.questions.push(...clone(SETS[3].qs)); H.cfg.questionsEdited = false; saveCfg();
+  H.cfg.setNo = n; H.cfg.questions.length = 0; H.cfg.questions.push(...clone(SETS[n].qs)); H.cfg.questionsEdited = false; saveCfg();
   await Store.set(roomPath('state'), { phase:'lobby', q:-1, total:H.cfg.questions.length });
   H.lastPhaseKey = '';
-  toast('🔔 연습 끝! 1탄이 준비됐어요. 게임 시작을 누르세요!', 3500);
+  toast(`🔔 ${SETS[n].name}이(가) 준비됐어요. 게임 시작을 누르세요!`, 3500);
 }
+const finishPractice = () => prepSet(3);
 
 async function newGame(keepPlayers){
-  if (!confirm('새 게임을 시작할까요? 새 방 번호(QR)가 만들어집니다.')) return;
+  if (!confirm('⚠️ 완전히 새 게임을 시작할까요?\n새 방 번호(QR)가 만들어져서 학생들이 모두 QR을 다시 찍어야 해요.\n(같은 학생들로 다음 순서를 하려면 \'취소\'를 누르고 노란 버튼을 쓰세요)')) return;
   const old = H.cfg.room;
   await createRoom();
   Store.remove(`rooms/${old}`);
@@ -2530,13 +2536,13 @@ function renderEnd(st){
     <p>${prac ? '이제 진짜 골든벨에 도전해요!' : golden ? `최후의 생존자 ${winners.length}명` : elim ? '모두 수고했어요!' : '가장 많이 맞힌 친구들'}</p>
     <div class="winners">${winners.slice(0,12).map((w,i)=>`<div style="animation-delay:${0.9 + i*0.12}s" class="winner fx-pop ${(!elim&&i===0)||golden?'top':''}">${!elim?`<div class="rank">${i+1}위</div>`:''}<div class="e">${esc(w.char)}</div><div class="n">${esc(w.name)}</div><div class="s">${w.score||0}문제 정답</div></div>`).join('')}${winners.length>12?`<div class="winner"><div class="n">외 ${winners.length-12}명</div></div>`:''}</div>
     <img class="hlogo end" src="${LOGO_W}" alt="동명대학교">
-    <div class="btns"><button class="btn" id="eBack">닫고 화면 보기</button><button class="btn" id="eRaffle">${ico('gift')}추첨</button>${prac ? '' : `<button class="btn" id="eTuai">${ico('bot')}TUAI 코너로</button>`}<button class="btn primary" style="margin-left:0" id="eNew">${prac ? '1탄 준비' : '새 게임'}${ico('next')}</button></div>
+    <div class="btns"><button class="btn" id="eBack">닫고 화면 보기</button><button class="btn" id="eRaffle">${ico('gift')}추첨</button>${prac || nextStage() === 'tuai' ? '' : `<button class="btn" id="eTuai">${ico('bot')}TUAI 코너로</button>`}<button class="btn" id="eNew">새 게임(새 QR)</button><button class="btn primary" style="margin-left:0" id="eNext">${nextStageLabel()}${ico('next')}</button></div>
   </div>`);
   ov.dataset.k = k;
   document.body.appendChild(ov);
   $('#eBack').onclick = () => ov.style.display='none';
   $('#eRaffle').onclick = () => RF.open();
-  $('#eNew').onclick = prac ? finishPractice : newGame;
+  $('#eNew').onclick = () => newGame(); $('#eNext').onclick = goNextStage;
   if ($('#eTuai')) $('#eTuai').onclick = () => TU.start();
   for (let i=0;i<120;i++){
     const c = document.createElement('i'); c.className='confetti';
